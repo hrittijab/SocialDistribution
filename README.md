@@ -18,3 +18,4 @@ The authors claiming copyright, if they wish to be known, can list their names h
 
 * Komal Jot (kjot@ualberta.ca)
 * Hrittija Bhattacharjee (hrittija@ualberta.ca)
+* Zach North (znorth@ualberta.ca)
