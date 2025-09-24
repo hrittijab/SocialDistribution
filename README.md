@@ -17,3 +17,4 @@ Make a distributed social network!
 The authors claiming copyright, if they wish to be known, can list their names here...
 
 * Komal Jot (kjot@ualberta.ca)
+* Hrittija Bhattacharjee (hrittija@ualberta.ca)
