@@ -20,3 +20,4 @@ The authors claiming copyright, if they wish to be known, can list their names h
 * Hrittija Bhattacharjee (hrittija@ualberta.ca)
 * Zach North (znorth@ualberta.ca)
 * Nathan Lapak (nlapak@ualberta.ca)
+* Shreya Agrawal (sagrawa2@ualberta.ca)
