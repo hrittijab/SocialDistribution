@@ -21,3 +21,4 @@ The authors claiming copyright, if they wish to be known, can list their names h
 * Zach North (znorth@ualberta.ca)
 * Nathan Lapak (nlapak@ualberta.ca)
 * Shreya Agrawal (sagrawa2@ualberta.ca)
+* Rosie Wang (yiru15@ualberta.ca)
