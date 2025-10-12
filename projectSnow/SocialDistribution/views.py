@@ -1,6 +1,6 @@
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from rest_framework import generics
-from .models import Author
+from .models import Author, Post
 from .serializers import AuthorSerializer, PostSerializer
 
 # Create your views here.
