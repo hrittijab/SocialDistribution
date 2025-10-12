@@ -40,6 +40,8 @@ INSTALLED_APPS = [
     'rest_framework',
     'corsheaders',
     'SocialDistribution',
+    'rest_framework',   
+    'SocialDistribution',
 ]
 
 MIDDLEWARE = [
