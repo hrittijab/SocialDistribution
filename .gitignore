@@ -2,6 +2,8 @@
 # Virtual environments
 venv/
 .venv/
+venv
+.venv
 
 # Compiled Python files
 __pycache__/
