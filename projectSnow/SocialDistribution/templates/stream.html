@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}Stream - Social Distribution{% endblock %}
+
+{% block content %}
+<!-- Stream Header -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Your Stream</h2>
+        <p style="color: var(--text-muted); margin-top: 0.5rem;">Latest posts from authors you follow</p>
+    </div>
+</div>
+
+<!-- Filter Options -->
+<div class="card">
+    <div class="card-body">
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+            <button class="btn btn-primary">All Posts</button>
+            <button class="btn btn-secondary">Public Only</button>
+            <button class="btn btn-secondary">Friends Only</button>
+            <button class="btn btn-secondary">Images</button>
+        </div>
+    </div>
+</div>
+
+<!-- Posts -->
+<div class="grid">
+    <!-- Post 1 -->
+    <div class="card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <strong>Alice Johnson</strong>
+                <div style="color: var(--text-muted); font-size: 0.875rem;">@alice • 2 hours ago</div>
+            </div>
+            <span class="status-tag status-public">Public</span>
+        </div>
+        <div class="card-body">
+            <h3 style="margin-bottom: 1rem;">The Future of Distributed Social Media</h3>
+            <p>Just finished reading about ActivityPub and the fediverse. It's incredible how much potential there is for truly decentralized social networking. The key is making it accessible to everyday users while maintaining the technical benefits of distribution.</p>
+            <div style="margin-top: 1rem; display: flex; gap: 2rem; color: var(--text-muted);">
+                <span>👍 12 likes</span>
+                <span>💬 5 comments</span>
+                <span>🔄 3 shares</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Post 2 -->
+    <div class="card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <strong>Bob Smith</strong>
+                <div style="color: var(--text-muted); font-size: 0.875rem;">@bob • 4 hours ago</div>
+            </div>
+            <span class="status-tag status-friends">Friends</span>
+        </div>
+        <div class="card-body">
+            <h3 style="margin-bottom: 1rem;">Working on the new API endpoints</h3>
+            <p>Spent the afternoon implementing the inbox functionality. It's fascinating how the push model works - when you post something, your node automatically sends it to all your followers' inboxes. Much more efficient than everyone polling for updates!</p>
+            <div style="margin-top: 1rem; display: flex; gap: 2rem; color: var(--text-muted);">
+                <span>👍 8 likes</span>
+                <span>💬 2 comments</span>
+                <span>🔄 1 share</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Post 3 (Image Post) -->
+    <div class="card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <strong>Carol Davis</strong>
+                <div style="color: var(--text-muted); font-size: 0.875rem;">@carol • 6 hours ago</div>
+            </div>
+            <span class="status-tag status-public">Public</span>
+        </div>
+        <div class="card-body">
+            <h3 style="margin-bottom: 1rem;">Beautiful sunset from my window</h3>
+            <div style="background: var(--light-gray); height: 200px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin: 1rem 0; color: var(--text-muted);">
+                [Image: Sunset photo]
+            </div>
+            <p>Sometimes you just need to stop and appreciate the simple things. This view never gets old.</p>
+            <div style="margin-top: 1rem; display: flex; gap: 2rem; color: var(--text-muted);">
+                <span>👍 24 likes</span>
+                <span>💬 7 comments</span>
+                <span>🔄 4 shares</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Post 4 -->
+    <div class="card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <strong>David Wilson</strong>
+                <div style="color: var(--text-muted); font-size: 0.875rem;">@david • 8 hours ago</div>
+            </div>
+            <span class="status-tag status-public">Public</span>
+        </div>
+        <div class="card-body">
+            <h3 style="margin-bottom: 1rem;">Quick tip: Use CommonMark for rich formatting</h3>
+            <p>Did you know you can use **bold text**, *italics*, and even [links](https://example.com) in your posts? The platform supports CommonMark, so you can make your posts more engaging without losing the simplicity of plain text.</p>
+            <div style="margin-top: 1rem; display: flex; gap: 2rem; color: var(--text-muted);">
+                <span>👍 15 likes</span>
+                <span>💬 3 comments</span>
+                <span>🔄 2 shares</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Load More Button -->
+<div style="text-align: center; margin-top: 2rem;">
+    <button class="btn btn-secondary">Load More Posts</button>
+</div>
+{% endblock %}
