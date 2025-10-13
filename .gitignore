@@ -2,6 +2,8 @@
 # Virtual environments
 venv/
 .venv/
+venv
+.venv
 
 # Compiled Python files
 __pycache__/
@@ -34,3 +36,12 @@ Thumbs.db
 
 # Environment files
 .env
+venv/
+# Python
+__pycache__/
+**/__pycache__/
+*.pyc
+
+# Virtual envs
+venv/
+.venv/

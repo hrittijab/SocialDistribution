@@ -1,3 +1,30 @@
 from django.db import models
+import uuid
 
 # Create your models here.
+
+class Author(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    author_name = models.CharField(max_length=100) 
+    node_url = models.URLField(default="http://127.0.0.1:8000")
+
+    def get_url(self):
+        return f"{self.node_url}/authors/{self.id}"
+
+    
+    def __str__(self):
+        return self.author_name
+
+
+class Post(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    author = models.ForeignKey('Author', on_delete=models.CASCADE, related_name='posts')
+    title = models.CharField(max_length=200)
+    content = models.TextField(blank=True)
+
+    def get_url(self):
+        return f"{self.author.node_url}/authors/{self.author.id}/posts/{self.id}"
+
+    def __str__(self):
+        return f"{self.title} ({self.id})"
+
