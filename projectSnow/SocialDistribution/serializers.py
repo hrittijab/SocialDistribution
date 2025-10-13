@@ -21,3 +21,6 @@ class PostSerializer(serializers.ModelSerializer):
 
     def get_url(self, obj):
         return f"{obj.author.host}/authors/{obj.author.id}/posts/{obj.id}"
+    
+class FollowerSerializer(serializers.ModelSerializer):
+    pass
