@@ -9,7 +9,7 @@ class AuthorSerializer(serializers.ModelSerializer):
         model = Author
         fields = ['id', 'author_name', 'node_url', 'author_url']
 
-    def get_url(self, obj):
+    def get_author_url(self, obj):
         return obj.get_url()
 
 class PostSerializer(serializers.ModelSerializer):
@@ -19,5 +19,5 @@ class PostSerializer(serializers.ModelSerializer):
         model = Post
         fields = ['id', 'author', 'title', 'content','post_url']
 
-    def get_url(self, obj):
-        return f"{obj.author.host}/authors/{obj.author.id}/posts/{obj.id}"
+    def get_post_url(self, obj):
+        return obj.get_url()

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Page Not Found - Social Distribution{% endblock %}
+
+{% block content %}
+<div style="max-width: 600px; margin: 4rem auto; text-align: center;">
+    <div class="card">
+        <div class="card-body" style="padding: 4rem 2rem;">
+            <div style="font-size: 6rem; color: var(--primary-blue); margin-bottom: 1rem;">404</div>
+            <h1 style="font-size: 2rem; margin-bottom: 1rem; color: var(--text-dark);">Page Not Found</h1>
+            <p style="color: var(--text-muted); margin-bottom: 2rem; font-size: 1.125rem;">
+                Sorry, the page you're looking for doesn't exist or has been moved.
+            </p>
+            <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+                <a href="{% url 'home' %}" class="btn btn-primary">Go Home</a>
+                <a href="{% url 'stream' %}" class="btn btn-secondary">View Stream</a>
+                <a href="{% url 'authors-list' %}" class="btn btn-secondary">Browse Authors</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
