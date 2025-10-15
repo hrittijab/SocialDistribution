@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}Welcome - Social Distribution{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="card">
+    <div class="card-body" style="text-align: center; padding: 4rem 2rem;">
+        <h1 style="font-size: 3rem; font-weight: 700; margin-bottom: 1rem; color: var(--primary-blue);">Social Distribution</h1>
+        <p style="font-size: 1.5rem; color: var(--text-muted); margin-bottom: 2rem;">A distributed social network for the modern web</p>
+        <div style="display: flex; gap: 1rem; justify-content: center;">
+            <a href="{% url 'login' %}" class="btn btn-primary">Sign In</a>
+            <a href="{% url 'signup' %}" class="btn btn-secondary">Sign Up</a>
+        </div>
+    </div>
+</div>
+
+<!-- Stats Section -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-number">150</div>
+        <div class="stat-label">Active Authors</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">2.3K</div>
+        <div class="stat-label">Posts Shared</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">15</div>
+        <div class="stat-label">Connected Nodes</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">89%</div>
+        <div class="stat-label">Uptime</div>
+    </div>
+</div>
+
+<!-- Features Section -->
+<div class="grid grid-3">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Distributed Network</h3>
+        </div>
+        <div class="card-body">
+            <p>Connect with authors across multiple nodes in a decentralized social network that puts you in control of your data.</p>
+        </div>
+    </div>
+    
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Privacy Focused</h3>
+        </div>
+        <div class="card-body">
+            <p>Choose who sees your content with granular privacy controls - public, unlisted, or friends-only posts.</p>
+        </div>
+    </div>
+    
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Open Source</h3>
+        </div>
+        <div class="card-body">
+            <p>Built on open standards and protocols. No vendor lock-in, no hidden algorithms, just transparent social networking.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activity -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Recent Activity</h3>
+    </div>
+    <div class="card-body">
+        <div class="timeline">
+            <div class="timeline-item">
+                <div class="timeline-dot"></div>
+                <div class="timeline-content">
+                    <strong>New node connected:</strong> Node Beta joined the network
+                    <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.25rem;">2 hours ago</div>
+                </div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-dot"></div>
+                <div class="timeline-content">
+                    <strong>Popular post:</strong> "The Future of Distributed Social Media" by @alice
+                    <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.25rem;">4 hours ago</div>
+                </div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-dot"></div>
+                <div class="timeline-content">
+                    <strong>System update:</strong> Enhanced privacy controls deployed
+                    <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.25rem;">1 day ago</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

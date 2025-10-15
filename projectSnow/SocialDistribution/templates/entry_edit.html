@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Post - Social Distribution{% endblock %}
+
+{% block content %}
+<div style="max-width: 600px; margin: 2rem auto;">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Edit Post</h2>
+        </div>
+        <div class="card-body">
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                
+                <div class="form-group">
+                    <label class="form-label" for="title">Title</label>
+                    <input type="text" id="title" name="title" class="form-input" value="{{ post.title }}" required>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="content">Content</label>
+                    <textarea id="content" name="content" class="form-input form-textarea" required>{{ post.content }}</textarea>
+                    <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.5rem;">
+                        Supports CommonMark formatting: **bold**, *italic*, [links](url)
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="content_type">Content Type</label>
+                    <select id="content_type" name="content_type" class="form-input">
+                        <option value="text/plain" {% if post.content_type == "text/plain" %}selected{% endif %}>Plain Text</option>
+                        <option value="text/markdown" {% if post.content_type == "text/markdown" %}selected{% endif %}>Markdown</option>
+                        <option value="text/html" {% if post.content_type == "text/html" %}selected{% endif %}>HTML</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="visibility">Visibility</label>
+                    <select id="visibility" name="visibility" class="form-input">
+                        <option value="PUBLIC" {% if post.visibility == "PUBLIC" %}selected{% endif %}>Public - Everyone can see this</option>
+                        <option value="UNLISTED" {% if post.visibility == "UNLISTED" %}selected{% endif %}>Unlisted - Only followers and people with the link</option>
+                        <option value="FRIENDS" {% if post.visibility == "FRIENDS" %}selected{% endif %}>Friends Only - Only your friends can see this</option>
+                    </select>
+                </div>
+                
+                {% if post.image %}
+                <div class="form-group">
+                    <label class="form-label">Current Image</label>
+                    <div style="margin-top: 0.5rem;">
+                        <img src="{{ post.image.url }}" alt="Current image" style="max-width: 200px; border-radius: 8px;">
+                    </div>
+                </div>
+                {% endif %}
+                
+                <div class="form-group">
+                    <label class="form-label" for="image">Change Image (Optional)</label>
+                    <input type="file" id="image" name="image" class="form-input" accept="image/*">
+                    <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.5rem;">
+                        Leave empty to keep current image
+                    </div>
+                </div>
+                
+                <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 2rem;">
+                    <a href="{% url 'entry-detail' post.author.id post.id %}" class="btn btn-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary">Update Post</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
