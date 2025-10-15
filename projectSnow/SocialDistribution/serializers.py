@@ -19,5 +19,5 @@ class PostSerializer(serializers.ModelSerializer):
         model = Post
         fields = ['id', 'author', 'title', 'content','post_url']
 
-    def get_url(self, obj):
-        return f"{obj.author.host}/authors/{obj.author.id}/posts/{obj.id}"
+    def get_post_url(self, obj):
+        return obj.get_url()

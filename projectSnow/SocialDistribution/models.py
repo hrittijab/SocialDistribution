@@ -23,7 +23,7 @@ class Post(models.Model):
     content = models.TextField(blank=True)
 
     def get_url(self):
-        return f"{self.author.host}/authors/{self.author.id}/posts/{self.id}"
+        return f"{self.author.node_url}/authors/{self.author.id}/posts/{self.id}"
 
     def __str__(self):
         return f"{self.title} ({self.id})"
