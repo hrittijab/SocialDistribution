@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Author, Post
+from .models import Author, Post, Following
 
 class AuthorSerializer(serializers.ModelSerializer):
     author_url = serializers.SerializerMethodField()
@@ -21,3 +21,50 @@ class PostSerializer(serializers.ModelSerializer):
 
     def get_url(self, obj):
         return f"{obj.author.host}/authors/{obj.author.id}/posts/{obj.id}"
+    
+
+class FollowingSerializer(serializers.ModelSerializer):
+    
+    # Again, follower and followee rely on Author model
+    follower = AuthorSerializer(read_only=True)
+    followee = AuthorSerializer(read_only=True)
+
+    # ID of the follower
+    follower_id = serializers.PrimaryKeyRelatedField(
+        source="follower",
+        queryset=Author.objects.all(),
+        write_only=True
+    )
+
+    # ID of followee
+    followee_id = serializers.PrimaryKeyRelatedField(
+        source="followee",
+        queryset=Author.objects.all(),
+        write_only=True
+    )
+
+    friend = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Following
+        fields = [
+            "id",
+            "follower", 
+            "followee",
+            "follower_id", 
+            "followee_id",
+            "follow_approved",
+            "friend",
+            "created_at",
+        ]
+        read_only_fields = ["id", "created_at"]
+        
+
+    def get_friend(self, obj):
+        
+        # Friends only if both follow each other and both follows are approved
+        return Following.objects.filter(
+            follower=obj.followee,
+            followee=obj.follower,
+            follow_approved=True
+        ).exists() and obj.follow_approved

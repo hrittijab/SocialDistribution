@@ -28,3 +28,21 @@ class Post(models.Model):
     def __str__(self):
         return f"{self.title} ({self.id})"
 
+
+class Following(models.Model):
+
+    # Follower and Followee attributes rely on author.
+    follower = models.ForeignKey(Author, on_delete=models.CASCADE, related_name="following")
+    followee = models.ForeignKey(Author, on_delete=models.CASCADE, related_name="followers")
+
+    # Check if the person being followed has approved a followee's request
+    follow_approved = models.BooleanField(default=False)
+
+    # Add current date upon first creation
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    # Check if follower and followee are friends
+    friend = models.BooleanField(default=False)
+        
+    def __str__(self):
+        return f"Follower: {self.follower}, Followee: {self.followee}"
