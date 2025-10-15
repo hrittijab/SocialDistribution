@@ -20,6 +20,7 @@ class Post(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     author = models.ForeignKey('Author', on_delete=models.CASCADE, related_name='posts')
     title = models.CharField(max_length=200)
+    description = models.CharField(max_length=200)
     content = models.TextField(blank=True)
 
     def get_url(self):

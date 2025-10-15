@@ -1,7 +1,7 @@
 from django.shortcuts import get_object_or_404, render
 from rest_framework import generics
 from .models import Author, Post
-from .serializers import AuthorSerializer, PostSerializer
+from .serializers import AuthorSerializer, PostSerializer, AddPostSerializer
 
 # Create your views here.
 
@@ -32,4 +32,8 @@ class PostDetailView(generics.RetrieveDestroyAPIView):
     def get_queryset(self):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         return Post.objects.filter(author=author)
+    
+class AddPostView(generics.CreateAPIView):
+    serializer_class = AddPostSerializer
+    
         
