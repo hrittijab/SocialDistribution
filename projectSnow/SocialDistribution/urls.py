@@ -3,6 +3,15 @@ from . import views
 
 urlpatterns = [
 
+    # Home path
+    path("", views.home, name="home"), 
+
+    # Stream path
+    path("stream/", views.stream, name="stream"),
+
+    path("login/", views.login, name="login"),
+    path("signup/", views.signup, name="signup"),
+
     # Author urls
     path('authors/', views.AuthorListView.as_view(), name='authors'),
     path('authors/<uuid:pk>/', views.AuthorDetailView.as_view(), name='author-detail'),
@@ -10,5 +19,7 @@ urlpatterns = [
     path('authors/<uuid:author_id>/posts/<uuid:pk>/', views.PostDetailView.as_view(), name='posts-detail'),
 
     # Following urls
-    path("following/", views.Following, name="followers")
+    path("follow-requests/", views.followReqs, name="follow-requests"),
+
+    path("profile/", views.profile, name="profile"),
 ]

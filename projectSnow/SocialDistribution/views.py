@@ -6,6 +6,21 @@ from .serializers import AuthorSerializer, PostSerializer, FollowingSerializer
 
 # Create your views here.
 
+def home(request):
+    return render(request, "home.html")
+
+def stream(request):
+    return render(request, "stream.html")
+
+def profile(request):
+    return render(request, "profile.html")
+
+def login(request):
+    return render(request, "login.html")
+
+def signup(request):
+    return render(request, "signup.html")
+
 class AuthorListView(generics.ListCreateAPIView):
     queryset = Author.objects.all()
     serializer_class = AuthorSerializer
@@ -35,8 +50,8 @@ class PostDetailView(generics.RetrieveDestroyAPIView):
         return Post.objects.filter(author=author)
     
 # Following views and Django rest framework API views
-def following(request):
-    return render(request, "following.html")
+def followReqs(request):
+    return render(request, "follow_requests.html")
 
 
 @api_view(['POST'])
