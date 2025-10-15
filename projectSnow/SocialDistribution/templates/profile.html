@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block title %}Profile - Social Distribution{% endblock %}
+
+{% block content %}
+<!-- Profile Header -->
+<div class="card">
+    <div class="card-body" style="display: flex; gap: 2rem; align-items: center;">
+        <div style="width: 120px; height: 120px; border-radius: 50%; background: var(--light-blue); display: flex; align-items: center; justify-content: center; font-size: 3rem; color: var(--primary-blue);">
+            AJ
+        </div>
+        <div style="flex: 1;">
+            <h1 style="font-size: 2rem; margin-bottom: 0.5rem;">Alice Johnson</h1>
+            <p style="color: var(--text-muted); margin-bottom: 1rem;">@alice • Software Developer & Distributed Systems Enthusiast</p>
+            <p style="margin-bottom: 1.5rem;">Passionate about building decentralized technologies that give users control over their data and social connections. Currently working on improving the fediverse.</p>
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                <a href="https://github.com/alice" class="btn btn-secondary">GitHub</a>
+                <a href="{% url 'profile-edit' %}" class="btn btn-primary">Edit Profile</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stats -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-number">42</div>
+        <div class="stat-label">Posts</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">156</div>
+        <div class="stat-label">Followers</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">89</div>
+        <div class="stat-label">Following</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">23</div>
+        <div class="stat-label">Friends</div>
+    </div>
+</div>
+
+<!-- Profile Posts -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Recent Posts</h3>
+    </div>
+    <div class="card-body">
+        <div class="grid">
+            <!-- Post 1 -->
+            <div class="card" style="margin-bottom: 0;">
+                <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <strong>The Future of Distributed Social Media</strong>
+                        <div style="color: var(--text-muted); font-size: 0.875rem;">2 hours ago</div>
+                    </div>
+                    <span class="status-tag status-public">Public</span>
+                </div>
+                <div class="card-body">
+                    <p>Just finished reading about ActivityPub and the fediverse. It's incredible how much potential there is for truly decentralized social networking...</p>
+                    <div style="margin-top: 1rem; display: flex; gap: 2rem; color: var(--text-muted);">
+                        <span>👍 12 likes</span>
+                        <span>💬 5 comments</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Post 2 -->
+            <div class="card" style="margin-bottom: 0;">
+                <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <strong>Working on API Documentation</strong>
+                        <div style="color: var(--text-muted); font-size: 0.875rem;">1 day ago</div>
+                    </div>
+                    <span class="status-tag status-friends">Friends</span>
+                </div>
+                <div class="card-body">
+                    <p>Documenting our node-to-node API endpoints. It's crucial that different implementations can communicate seamlessly...</p>
+                    <div style="margin-top: 1rem; display: flex; gap: 2rem; color: var(--text-muted);">
+                        <span>👍 8 likes</span>
+                        <span>💬 3 comments</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Post 3 -->
+            <div class="card" style="margin-bottom: 0;">
+                <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <strong>New Feature: Image Posts</strong>
+                        <div style="color: var(--text-muted); font-size: 0.875rem;">3 days ago</div>
+                    </div>
+                    <span class="status-tag status-public">Public</span>
+                </div>
+                <div class="card-body">
+                    <p>Excited to announce that image posts are now supported! You can share photos directly in your posts using base64 encoding...</p>
+                    <div style="margin-top: 1rem; display: flex; gap: 2rem; color: var(--text-muted);">
+                        <span>👍 24 likes</span>
+                        <span>💬 12 comments</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Followers/Following -->
+<div class="grid grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Recent Followers</h3>
+        </div>
+        <div class="card-body">
+            <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--light-green); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--success-green);">
+                    BS
+                </div>
+                <div>
+                    <strong>Bob Smith</strong>
+                    <div style="color: var(--text-muted); font-size: 0.875rem;">@bob</div>
+                </div>
+            </div>
+            <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--light-orange); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--warning-orange);">
+                    CD
+                </div>
+                <div>
+                    <strong>Carol Davis</strong>
+                    <div style="color: var(--text-muted); font-size: 0.875rem;">@carol</div>
+                </div>
+            </div>
+            <div style="display: flex; gap: 1rem;">
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--light-blue); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--primary-blue);">
+                    DW
+                </div>
+                <div>
+                    <strong>David Wilson</strong>
+                    <div style="color: var(--text-muted); font-size: 0.875rem;">@david</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Following</h3>
+        </div>
+        <div class="card-body">
+            <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--light-red); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--danger-red);">
+                    EM
+                </div>
+                <div>
+                    <strong>Emma Miller</strong>
+                    <div style="color: var(--text-muted); font-size: 0.875rem;">@emma</div>
+                </div>
+            </div>
+            <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--light-green); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--success-green);">
+                    FG
+                </div>
+                <div>
+                    <strong>Frank Garcia</strong>
+                    <div style="color: var(--text-muted); font-size: 0.875rem;">@frank</div>
+                </div>
+            </div>
+            <div style="display: flex; gap: 1rem;">
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--light-orange); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--warning-orange);">
+                    HL
+                </div>
+                <div>
+                    <strong>Hannah Lee</strong>
+                    <div style="color: var(--text-muted); font-size: 0.875rem;">@hannah</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}{{ post.title }} - Social Distribution{% endblock %}
+
+{% block content %}
+<div style="max-width: 800px; margin: 2rem auto;">
+    <!-- Post Content -->
+    <div class="card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <h1 style="font-size: 1.5rem; margin-bottom: 0.5rem;">{{ post.title }}</h1>
+                <div style="display: flex; gap: 1rem; align-items: center; color: var(--text-muted); font-size: 0.875rem;">
+                    <span><strong>{{ post.author.display_name }}</strong></span>
+                    <span>@{{ post.author.username }}</span>
+                    <span>•</span>
+                    <span>{{ post.published|date:"M j, Y g:i A" }}</span>
+                </div>
+            </div>
+            <span class="status-tag status-{{ post.visibility|lower }}">{{ post.visibility }}</span>
+        </div>
+        <div class="card-body">
+            {% if post.content_type == "text/markdown" %}
+                <div style="line-height: 1.7;">{{ post.content|safe }}</div>
+            {% elif post.content_type == "text/html" %}
+                <div>{{ post.content|safe }}</div>
+            {% else %}
+                <div style="white-space: pre-wrap; line-height: 1.7;">{{ post.content }}</div>
+            {% endif %}
+            
+            {% if post.image %}
+            <div style="margin-top: 1.5rem;">
+                <img src="{{ post.image.url }}" alt="Post image" style="max-width: 100%; border-radius: 8px;">
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- Actions -->
+    <div class="card">
+        <div class="card-body">
+            <div style="display: flex; gap: 1rem; align-items: center;">
+                <button class="btn btn-secondary" onclick="likePost('{{ post.id }}')">
+                    👍 Like ({{ post.likes_count }})
+                </button>
+                <button class="btn btn-secondary" onclick="toggleComments()">
+                    💬 Comment ({{ post.comments_count }})
+                </button>
+                <button class="btn btn-secondary">
+                    🔄 Share
+                </button>
+                {% if user == post.author %}
+                <div style="margin-left: auto; display: flex; gap: 0.5rem;">
+                    <a href="{% url 'entry-edit' post.author.id post.id %}" class="btn btn-secondary">Edit</a>
+                    <button class="btn btn-danger" onclick="deletePost('{{ post.id }}')">Delete</button>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Comments Section -->
+    <div id="comments-section" class="card" style="display: none;">
+        <div class="card-header">
+            <h3 class="card-title">Comments</h3>
+        </div>
+        <div class="card-body">
+            <!-- Add Comment Form -->
+            <form method="post" action="{% url 'add-comment' post.author.id post.id %}" style="margin-bottom: 2rem;">
+                {% csrf_token %}
+                <div class="form-group">
+                    <textarea name="comment" class="form-input form-textarea" placeholder="Write a comment..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Post Comment</button>
+            </form>
+            
+            <!-- Comments List -->
+            <div class="grid">
+                {% for comment in post.comments.all %}
+                <div class="card" style="margin-bottom: 0;">
+                    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <strong>{{ comment.author.display_name }}</strong>
+                            <div style="color: var(--text-muted); font-size: 0.875rem;">@{{ comment.author.username }} • {{ comment.published|date:"M j, g:i A" }}</div>
+                        </div>
+                        {% if user == comment.author %}
+                        <button class="btn btn-danger" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" onclick="deleteComment('{{ comment.id }}')">Delete</button>
+                        {% endif %}
+                    </div>
+                    <div class="card-body">
+                        <p style="margin: 0;">{{ comment.comment }}</p>
+                    </div>
+                </div>
+                {% empty %}
+                <div style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                    No comments yet. Be the first to comment!
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function likePost(postId) {
+    // Implement like functionality
+    console.log('Liking post:', postId);
+}
+
+function toggleComments() {
+    const commentsSection = document.getElementById('comments-section');
+    commentsSection.style.display = commentsSection.style.display === 'none' ? 'block' : 'none';
+}
+
+function deletePost(postId) {
+    if (confirm('Are you sure you want to delete this post?')) {
+        // Implement delete functionality
+        console.log('Deleting post:', postId);
+    }
+}
+
+function deleteComment(commentId) {
+    if (confirm('Are you sure you want to delete this comment?')) {
+        // Implement delete functionality
+        console.log('Deleting comment:', commentId);
+    }
+}
+</script>
+{% endblock %}

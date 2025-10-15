@@ -21,6 +21,7 @@ class PostSerializer(serializers.ModelSerializer):
 
     def get_post_url(self, obj):
         return obj.get_url()
+
     
 class AddPostSerializer(serializers.ModelSerializer):
     post_url = serializers.SerializerMethodField()

@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+
+{% block title %}Follow Requests - Social Distribution{% endblock %}
+
+{% block content %}
+<!-- Follow Requests Header -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Follow Requests</h2>
+        <p style="color: var(--text-muted); margin-top: 0.5rem;">Manage incoming follow requests</p>
+    </div>
+</div>
+
+<!-- Stats -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-number">3</div>
+        <div class="stat-label">Pending</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">12</div>
+        <div class="stat-label">Accepted</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">2</div>
+        <div class="stat-label">Rejected</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">5</div>
+        <div class="stat-label">This Week</div>
+    </div>
+</div>
+
+<!-- Filter Options -->
+<div class="card">
+    <div class="card-body">
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+            <button class="btn btn-primary">All Requests</button>
+            <button class="btn btn-secondary">Pending</button>
+            <button class="btn btn-secondary">Accepted</button>
+            <button class="btn btn-secondary">Rejected</button>
+        </div>
+    </div>
+</div>
+
+<!-- Follow Requests List -->
+<div class="grid">
+    <!-- Pending Request 1 -->
+    <div class="card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; gap: 1rem; align-items: center;">
+                <div style="width: 60px; height: 60px; border-radius: 50%; background: var(--light-blue); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: var(--primary-blue);">
+                    JH
+                </div>
+                <div>
+                    <h3 style="margin-bottom: 0.25rem;">John Harris</h3>
+                    <p style="color: var(--text-muted); margin: 0;">@john • 2 hours ago</p>
+                </div>
+            </div>
+            <span class="status-tag status-applied">Pending</span>
+        </div>
+        <div class="card-body">
+            <p style="margin-bottom: 1rem; color: var(--text-muted);">"Hi! I'm interested in distributed systems and would love to follow your posts about social networking protocols."</p>
+            <div style="display: flex; gap: 1rem;">
+                <button class="btn btn-success" onclick="acceptRequest('john')">Accept</button>
+                <button class="btn btn-danger" onclick="rejectRequest('john')">Reject</button>
+                <a href="#" class="btn btn-secondary">View Profile</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pending Request 2 -->
+    <div class="card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; gap: 1rem; align-items: center;">
+                <div style="width: 60px; height: 60px; border-radius: 50%; background: var(--light-green); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: var(--success-green);">
+                    SL
+                </div>
+                <div>
+                    <h3 style="margin-bottom: 0.25rem;">Sarah Lee</h3>
+                    <p style="color: var(--text-muted); margin: 0;">@sarah • 5 hours ago</p>
+                </div>
+            </div>
+            <span class="status-tag status-applied">Pending</span>
+        </div>
+        <div class="card-body">
+            <p style="margin-bottom: 1rem; color: var(--text-muted);">"Love your posts about API design! Looking forward to learning more about your work."</p>
+            <div style="display: flex; gap: 1rem;">
+                <button class="btn btn-success" onclick="acceptRequest('sarah')">Accept</button>
+                <button class="btn btn-danger" onclick="rejectRequest('sarah')">Reject</button>
+                <a href="#" class="btn btn-secondary">View Profile</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pending Request 3 -->
+    <div class="card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; gap: 1rem; align-items: center;">
+                <div style="width: 60px; height: 60px; border-radius: 50%; background: var(--light-orange); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: var(--warning-orange);">
+                    MT
+                </div>
+                <div>
+                    <h3 style="margin-bottom: 0.25rem;">Mike Torres</h3>
+                    <p style="color: var(--text-muted); margin: 0;">@mike • 1 day ago</p>
+                </div>
+            </div>
+            <span class="status-tag status-applied">Pending</span>
+        </div>
+        <div class="card-body">
+            <p style="margin-bottom: 1rem; color: var(--text-muted);">"Fellow developer here! Would love to connect and share ideas about distributed systems."</p>
+            <div style="display: flex; gap: 1rem;">
+                <button class="btn btn-success" onclick="acceptRequest('mike')">Accept</button>
+                <button class="btn btn-danger" onclick="rejectRequest('mike')">Reject</button>
+                <a href="#" class="btn btn-secondary">View Profile</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Accepted Request -->
+    <div class="card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; gap: 1rem; align-items: center;">
+                <div style="width: 60px; height: 60px; border-radius: 50%; background: var(--light-green); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: var(--success-green);">
+                    AC
+                </div>
+                <div>
+                    <h3 style="margin-bottom: 0.25rem;">Anna Chen</h3>
+                    <p style="color: var(--text-muted); margin: 0;">@anna • 2 days ago</p>
+                </div>
+            </div>
+            <span class="status-tag status-friends">Accepted</span>
+        </div>
+        <div class="card-body">
+            <p style="margin-bottom: 1rem; color: var(--text-muted);">"Thanks for accepting! Looking forward to your posts about social networking."</p>
+            <div style="display: flex; gap: 1rem;">
+                <a href="#" class="btn btn-secondary">View Profile</a>
+                <button class="btn btn-danger" onclick="unfollow('anna')">Unfollow</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rejected Request -->
+    <div class="card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; gap: 1rem; align-items: center;">
+                <div style="width: 60px; height: 60px; border-radius: 50%; background: var(--light-red); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: var(--danger-red);">
+                    RB
+                </div>
+                <div>
+                    <h3 style="margin-bottom: 0.25rem;">Robert Brown</h3>
+                    <p style="color: var(--text-muted); margin: 0;">@robert • 3 days ago</p>
+                </div>
+            </div>
+            <span class="status-tag status-deleted">Rejected</span>
+        </div>
+        <div class="card-body">
+            <p style="margin-bottom: 1rem; color: var(--text-muted);">"Interested in following your content about distributed systems."</p>
+            <div style="display: flex; gap: 1rem;">
+                <a href="#" class="btn btn-secondary">View Profile</a>
+                <button class="btn btn-primary" onclick="acceptRequest('robert')">Accept Now</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function acceptRequest(username) {
+    if (confirm(`Accept follow request from @${username}?`)) {
+        // Implement accept functionality
+        console.log('Accepting request from:', username);
+        // Update UI to show accepted state
+        location.reload(); // For demo purposes
+    }
+}
+
+function rejectRequest(username) {
+    if (confirm(`Reject follow request from @${username}?`)) {
+        // Implement reject functionality
+        console.log('Rejecting request from:', username);
+        // Update UI to show rejected state
+        location.reload(); // For demo purposes
+    }
+}
+
+function unfollow(username) {
+    if (confirm(`Unfollow @${username}?`)) {
+        // Implement unfollow functionality
+        console.log('Unfollowing:', username);
+        // Update UI
+        location.reload(); // For demo purposes
+    }
+}
+</script>
+{% endblock %}
