@@ -5,6 +5,7 @@ from .serializers import AuthorSerializer, PostSerializer
 from rest_framework.decorators import api_view
 from .models import Author, Post, Following
 from .serializers import AuthorSerializer, PostSerializer, FollowingSerializer
+from rest_framework.permissions import IsAuthenticated
 
 # Create your views here.
 def following(request):
@@ -46,7 +47,7 @@ class PostListCreateView(generics.ListCreateAPIView):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         serializer.save(author=author)
 
-class PostDetailView(generics.RetrieveDestroyAPIView):
+class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = PostSerializer
 
     def get_queryset(self):
