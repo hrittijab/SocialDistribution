@@ -1,5 +1,9 @@
+
 from django.db import models
 import uuid
+from datetime import datetime
+
+# Create your models here.
 
 class Author(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -18,7 +22,13 @@ class Post(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     author = models.ForeignKey('Author', on_delete=models.CASCADE, related_name='posts')
     title = models.CharField(max_length=200)
+    description = models.CharField(max_length=200, null=True)
     content = models.TextField(blank=True)
+    published = models.DateTimeField("published", default=datetime.now())
+    image = models.ImageField(upload_to="post_img", blank=True, null=True)
+
+    class Meta:
+        ordering = ["-published"]
 
     def get_url(self):
         return f"{self.author.node_url}/authors/{self.author.id}/posts/{self.id}"
@@ -39,7 +49,7 @@ class Entry(models.Model):
         (UNLISTED, "Unlisted"),
         (DELETED, "Deleted"),
     ]
-    id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     author = models.ForeignKey("Author", on_delete=models.CASCADE, related_name="entries")
     title = models.CharField(max_length=200)
     content = models.TextField()
@@ -48,3 +58,5 @@ class Entry(models.Model):
 
     def __str__(self):
         return f"{self.title} ({self.visibility})"
+
+
