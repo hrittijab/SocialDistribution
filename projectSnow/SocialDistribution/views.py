@@ -3,6 +3,7 @@ from rest_framework import generics
 from rest_framework.decorators import api_view
 from .models import Author, Post, Following
 from .serializers import AuthorSerializer, PostSerializer, FollowingSerializer
+from rest_framework.permissions import IsAuthenticated
 
 # Create your views here.
 
@@ -42,7 +43,7 @@ class PostListCreateView(generics.ListCreateAPIView):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         serializer.save(author=author)
 
-class PostDetailView(generics.RetrieveDestroyAPIView):
+class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = PostSerializer
 
     def get_queryset(self):

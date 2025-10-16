@@ -18,8 +18,10 @@ urlpatterns = [
     path('authors/<uuid:author_id>/posts/', views.PostListCreateView.as_view(), name='posts-list'),
     path('authors/<uuid:author_id>/posts/<uuid:pk>/', views.PostDetailView.as_view(), name='posts-detail'),
 
+
     # Following urls
     path("follow-requests/", views.followReqs, name="follow-requests"),
 
     path("profile/", views.profile, name="profile"),
 ]
+
