@@ -1,4 +1,4 @@
-from .models import Entry, Follow #for now just assuming this exists which they will
+from .models import Entry
 
 
 def get_visible_entries(viewer, owner):
@@ -17,16 +17,18 @@ def get_visible_entries(viewer, owner):
 
     me = getattr(viewer, "author", None)
 
-    follows = Follow.objects.filter(follower=me, followee=owner, state="accepted").exists()
-    followed_by = Follow.objects.filter(follower=owner, followee=me, state="accepted").exists()
+    #follows = Follow.objects.filter(follower=me, followee=owner, state="accepted").exists()
+    #followed_by = Follow.objects.filter(follower=owner, followee=me, state="accepted").exists()
+    follows = False
+    followed_by = False
 
     if follows and followed_by:
         #friends see all except deleted
         return owner.entries.exclude(visibility=Entry.DELETED)
 
     if follows:
-        #followers see public + unlisted
+        #followers see public+ unlisted
         return owner.entries.filter(visibility__in=[Entry.PUBLIC, Entry.UNLISTED])
 
-    #everyone else: only public
+    #everyone else:only public
     return owner.entries.filter(visibility=Entry.PUBLIC)
