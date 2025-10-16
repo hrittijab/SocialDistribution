@@ -2,7 +2,7 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    path("following/", views.following, name="following"),
+    path("following/", views.followReqs, name="following"),
 
     # Home path
     path("", views.home, name="home"), 
