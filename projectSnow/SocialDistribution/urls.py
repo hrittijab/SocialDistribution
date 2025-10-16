@@ -22,6 +22,10 @@ urlpatterns = [
 
     # Following urls
     path("follow-requests/", views.followReqs, name="follow-requests"),
+    path("follow-requests/create", views.FollowingListView.as_view(), name="create-follow-requests"),
+    path("follow-requests/<uuid:pk>/accept/", views.accept_follow_request, name="accept-follow-request"),
+    path("follow-requests/<uuid:pk>/reject/", views.reject_follow_request, name="reject-follow-request"),
+    path("follow-requests/<uuid:pk>/unfollow/", views.unfollow, name="unfollow"),
 
     path("profile/", views.profile, name="profile"),
 ]

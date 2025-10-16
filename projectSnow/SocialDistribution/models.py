@@ -42,8 +42,14 @@ class Following(models.Model):
     follower = models.ForeignKey(Author, on_delete=models.CASCADE, related_name="following")
     followee = models.ForeignKey(Author, on_delete=models.CASCADE, related_name="followers")
 
-    # Check if the person being followed has approved a followee's request
-    follow_approved = models.BooleanField(default=False)
+    # Status choices for follow requests
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("accepted", "Accepted"),
+        ("rejected", "Rejected"),
+    ]
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending")
+
 
     # Add current date upon first creation
     created_at = models.DateTimeField(auto_now_add=True)

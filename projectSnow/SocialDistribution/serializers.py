@@ -28,20 +28,20 @@ class PostSerializer(serializers.ModelSerializer):
         return Post.objects.create(**validated_data)
         
 
+
 class FollowingSerializer(serializers.ModelSerializer):
     
-    # Again, follower and followee rely on Author model
+    # Nested representation of follower and followee
     follower = AuthorSerializer(read_only=True)
     followee = AuthorSerializer(read_only=True)
 
-    # ID of the follower
+    # IDs for creating/updating follow relationships
     follower_id = serializers.PrimaryKeyRelatedField(
         source="follower",
         queryset=Author.objects.all(),
         write_only=True
     )
 
-    # ID of followee
     followee_id = serializers.PrimaryKeyRelatedField(
         source="followee",
         queryset=Author.objects.all(),
@@ -54,25 +54,20 @@ class FollowingSerializer(serializers.ModelSerializer):
         model = Following
         fields = [
             "id",
-            "follower", 
+            "follower",
             "followee",
-            "follower_id", 
+            "follower_id",
             "followee_id",
-            "follow_approved",
+            "status",       # updated from follow_approved to status
             "friend",
             "created_at",
         ]
         read_only_fields = ["id", "created_at"]
-        
 
     def get_friend(self, obj):
-        
         # Friends only if both follow each other and both follows are approved
         return Following.objects.filter(
             follower=obj.followee,
             followee=obj.follower,
-            follow_approved=True
-        ).exists() and obj.follow_approved
-    
-    def get_post_url(self, obj):
-        return obj.get_url()
+            status='approved'   # match approved status
+        ).exists() and obj.status == 'approved'
