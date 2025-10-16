@@ -1,7 +1,8 @@
 from django.shortcuts import get_object_or_404, render
 from rest_framework import generics
+from rest_framework.permissions import IsAuthenticated
 from .models import Author, Post
-from .serializers import AuthorSerializer, PostSerializer, AddPostSerializer
+from .serializers import AuthorSerializer, PostSerializer
 
 # Create your views here.
 
@@ -26,14 +27,19 @@ class PostListCreateView(generics.ListCreateAPIView):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         serializer.save(author=author)
 
-class PostDetailView(generics.RetrieveDestroyAPIView):
+class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = PostSerializer
 
     def get_queryset(self):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         return Post.objects.filter(author=author)
     
-class AddPostView(generics.CreateAPIView):
-    serializer_class = AddPostSerializer
+class CreatePostView(generics.CreateAPIView):
+    queryset = Post.objects.all()
+    serializer_class = PostSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(author=self.request.user)
+
     
         
