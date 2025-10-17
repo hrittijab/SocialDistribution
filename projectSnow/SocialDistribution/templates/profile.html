@@ -1,22 +1,49 @@
 {% extends "base.html" %}
 
-{% block title %}Profile - Social Distribution{% endblock %}
+{% block title %}{{ profile_author.author_name }} - Profile{% endblock %}
 
 {% block content %}
 <!-- Profile Header -->
 <div class="card">
-    <div class="card-body" style="display: flex; gap: 2rem; align-items: center;">
+    <div class="card-body" style="display: flex; gap: 2rem; align-items: flex-start; flex-wrap: wrap; position: relative;">
+        <!-- Profile Image -->
+        {% if profile_author.profile_image %}
+        <img src="{{ profile_author.profile_image }}" alt="{{ profile_author.author_name }}" style="width: 120px; height: 120px; border-radius: 50%; object-fit: cover;">
+        {% else %}
         <div style="width: 120px; height: 120px; border-radius: 50%; background: var(--light-blue); display: flex; align-items: center; justify-content: center; font-size: 3rem; color: var(--primary-blue);">
-            AJ
+            {{ profile_author.author_name|slice:":2"|upper }}
         </div>
+        {% endif %}
+        
+        <!-- Profile Info -->
         <div style="flex: 1;">
-            <h1 style="font-size: 2rem; margin-bottom: 0.5rem;">Alice Johnson</h1>
-            <p style="color: var(--text-muted); margin-bottom: 1rem;">@alice • Software Developer & Distributed Systems Enthusiast</p>
-            <p style="margin-bottom: 1.5rem;">Passionate about building decentralized technologies that give users control over their data and social connections. Currently working on improving the fediverse.</p>
+            <h1 style="font-size: 2rem; margin-bottom: 0.5rem;">{{ profile_author.author_name }}</h1>
+            {% if posts.0.description %}
+            <p style="color: var(--text-muted); margin-bottom: 1rem;">{{ posts.0.description }}</p>
+            {% else %}
+            <p style="color: var(--text-muted); margin-bottom: 1rem; font-style: italic;">No bio yet</p>
+            {% endif %}
             <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
-                <a href="https://github.com/alice" class="btn btn-secondary">GitHub</a>
-                <a href="{% url 'profile-edit' %}" class="btn btn-primary">Edit Profile</a>
+                {% if profile_author.github %}
+                <a href="{{ profile_author.github }}" target="_blank" class="btn btn-secondary">GitHub</a>
+                {% endif %}
             </div>
+        </div>
+        
+        <!-- Action Buttons (Right Corner) -->
+        <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-left: auto;">
+            {% if user.is_authenticated and user.author and user.author == profile_author %}
+            <a href="{% url 'profile-edit' %}" class="btn btn-primary" style="white-space: nowrap;">Edit Profile</a>
+            {% endif %}
+            {% if user.is_authenticated and user.author and user.author != profile_author %}
+                {% if follow_status == 'pending' %}
+                <button id="followBtn" class="btn btn-secondary" onclick="toggleFollow('{{ profile_author.id }}')" style="white-space: nowrap;">Pending</button>
+                {% elif follow_status == 'accepted' %}
+                <button id="followBtn" class="btn btn-secondary" onclick="toggleFollow('{{ profile_author.id }}')" style="white-space: nowrap;">Unfollow</button>
+                {% else %}
+                <button id="followBtn" class="btn btn-primary" onclick="toggleFollow('{{ profile_author.id }}')" style="white-space: nowrap;">Follow</button>
+                {% endif %}
+            {% endif %}
         </div>
     </div>
 </div>
@@ -24,20 +51,20 @@
 <!-- Stats -->
 <div class="stats-grid">
     <div class="stat-card">
-        <div class="stat-number">42</div>
+        <div class="stat-number">{{ posts.count }}</div>
         <div class="stat-label">Posts</div>
     </div>
     <div class="stat-card">
-        <div class="stat-number">156</div>
+        <div class="stat-number">{{ followers_count }}</div>
         <div class="stat-label">Followers</div>
     </div>
     <div class="stat-card">
-        <div class="stat-number">89</div>
+        <div class="stat-number">{{ following_count }}</div>
         <div class="stat-label">Following</div>
     </div>
     <div class="stat-card">
-        <div class="stat-number">23</div>
-        <div class="stat-label">Friends</div>
+        <div class="stat-number">{{ profile_author.likes.count }}</div>
+        <div class="stat-label">Likes Given</div>
     </div>
 </div>
 
@@ -47,134 +74,192 @@
         <h3 class="card-title">Recent Posts</h3>
     </div>
     <div class="card-body">
+        {% if posts %}
         <div class="grid">
-            <!-- Post 1 -->
-            <div class="card" style="margin-bottom: 0;">
-                <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            {% for post in posts %}
+            <div class="card" style="padding: 0; overflow: hidden; margin-bottom: 2rem;">
+                <!-- Post Header -->
+                <div style="padding: 1rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color);">
                     <div>
-                        <strong>The Future of Distributed Social Media</strong>
-                        <div style="color: var(--text-muted); font-size: 0.875rem;">2 hours ago</div>
+                        <strong><a href="{% url 'entry-detail' post.author.id post.id %}" style="text-decoration: none; color: inherit;">{{ post.title }}</a></strong>
+                        <div style="color: var(--text-muted); font-size: 0.875rem;">{{ post.published|timesince }} ago</div>
                     </div>
-                    <span class="status-tag status-public">Public</span>
+                    <span class="status-tag status-{{ post.visibility|lower }}">{{ post.visibility }}</span>
                 </div>
-                <div class="card-body">
-                    <p>Just finished reading about ActivityPub and the fediverse. It's incredible how much potential there is for truly decentralized social networking...</p>
-                    <div style="margin-top: 1rem; display: flex; gap: 2rem; color: var(--text-muted);">
-                        <span>👍 12 likes</span>
-                        <span>💬 5 comments</span>
+                
+                <!-- Main Content Area -->
+                <div style="background: white; padding: 2rem;">
+                    {% if post.image %}
+                    <img src="{{ post.image.url }}" alt="Post image" style="max-width: 100%; max-height: 400px; width: auto; height: auto; object-fit: contain; margin-bottom: 1rem;">
+                    {% endif %}
+                    
+                    {% if post.title %}
+                    <h3 style="margin: 0 0 1rem 0; color: var(--text-dark);">{{ post.title }}</h3>
+                    {% endif %}
+                    
+                    {% if post.content %}
+                    <div style="color: var(--text-color); line-height: 1.6;">
+                        {{ post.content|linebreaks }}
                     </div>
+                    {% endif %}
+                    
+                    {% if not post.image and not post.title and not post.content %}
+                    <div style="color: var(--text-muted); font-style: italic;">
+                        Empty post
+                    </div>
+                    {% endif %}
                 </div>
+                
+                <!-- Interaction Bar -->
+                <div style="background: #f8f9fa; padding: 1rem; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--border-color);">
+                    <!-- Left: Like Button -->
+                    <button onclick="likePost('{{ post.id }}')" style="background: var(--primary-blue); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
+                        Like
+                    </button>
+                    
+                    <!-- Center: Comment Input -->
+                    <form method="post" action="{% url 'add-comment' post.author.id post.id %}" style="flex: 1; margin: 0 1rem;">
+                        {% csrf_token %}
+                        <input type="text" name="comment" placeholder="add comment" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem;" required>
+                    </form>
+                    
+                    <!-- Right: Share Button -->
+                    <button style="background: var(--primary-blue); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
+                        Share
+                    </button>
+                </div>
+                
+                <!-- Like Count -->
+                {% if post.likes_count > 0 %}
+                <div style="padding: 0.5rem 1rem; background: white; border-top: 1px solid var(--border-color);">
+                    <strong style="color: var(--text-dark);">{{ post.likes_count }} likes</strong>
+                </div>
+                {% endif %}
+                
+                <!-- Comments Count -->
+                {% if post.comments_count > 0 %}
+                <div style="padding: 0.5rem 1rem; background: white; border-top: 1px solid var(--border-color);">
+                    <a href="{% url 'entry-detail' post.author.id post.id %}" style="color: var(--text-muted); text-decoration: none; font-size: 0.875rem;">
+                        View all {{ post.comments_count }} comments
+                    </a>
+                </div>
+                {% endif %}
             </div>
-
-            <!-- Post 2 -->
-            <div class="card" style="margin-bottom: 0;">
-                <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <strong>Working on API Documentation</strong>
-                        <div style="color: var(--text-muted); font-size: 0.875rem;">1 day ago</div>
-                    </div>
-                    <span class="status-tag status-friends">Friends</span>
-                </div>
-                <div class="card-body">
-                    <p>Documenting our node-to-node API endpoints. It's crucial that different implementations can communicate seamlessly...</p>
-                    <div style="margin-top: 1rem; display: flex; gap: 2rem; color: var(--text-muted);">
-                        <span>👍 8 likes</span>
-                        <span>💬 3 comments</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Post 3 -->
-            <div class="card" style="margin-bottom: 0;">
-                <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <strong>New Feature: Image Posts</strong>
-                        <div style="color: var(--text-muted); font-size: 0.875rem;">3 days ago</div>
-                    </div>
-                    <span class="status-tag status-public">Public</span>
-                </div>
-                <div class="card-body">
-                    <p>Excited to announce that image posts are now supported! You can share photos directly in your posts using base64 encoding...</p>
-                    <div style="margin-top: 1rem; display: flex; gap: 2rem; color: var(--text-muted);">
-                        <span>👍 24 likes</span>
-                        <span>💬 12 comments</span>
-                    </div>
-                </div>
-            </div>
+            {% endfor %}
         </div>
+        {% else %}
+        <div style="text-align: center; padding: 3rem; color: var(--text-muted);">
+            <p>No posts yet.</p>
+            {% if user.is_authenticated and user.author and user.author == profile_author %}
+            <a href="{% url 'entry-create' %}" class="btn btn-primary" style="margin-top: 1rem;">Create Your First Post</a>
+            {% endif %}
+        </div>
+        {% endif %}
     </div>
 </div>
 
-<!-- Followers/Following -->
-<div class="grid grid-2">
-    <div class="card">
-        <div class="card-header">
-            <h3 class="card-title">Recent Followers</h3>
-        </div>
-        <div class="card-body">
-            <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
-                <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--light-green); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--success-green);">
-                    BS
-                </div>
-                <div>
-                    <strong>Bob Smith</strong>
-                    <div style="color: var(--text-muted); font-size: 0.875rem;">@bob</div>
-                </div>
-            </div>
-            <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
-                <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--light-orange); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--warning-orange);">
-                    CD
-                </div>
-                <div>
-                    <strong>Carol Davis</strong>
-                    <div style="color: var(--text-muted); font-size: 0.875rem;">@carol</div>
-                </div>
-            </div>
-            <div style="display: flex; gap: 1rem;">
-                <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--light-blue); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--primary-blue);">
-                    DW
-                </div>
-                <div>
-                    <strong>David Wilson</strong>
-                    <div style="color: var(--text-muted); font-size: 0.875rem;">@david</div>
-                </div>
-            </div>
-        </div>
+<!-- Recent Comments -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Recent Comments</h3>
     </div>
-
-    <div class="card">
-        <div class="card-header">
-            <h3 class="card-title">Following</h3>
+    <div class="card-body">
+        {% if profile_author.comments.all %}
+        <div class="grid">
+            {% for comment in profile_author.comments.all|slice:":5" %}
+            <div class="card" style="margin-bottom: 0;">
+                <div class="card-header">
+                    <div style="color: var(--text-muted); font-size: 0.875rem;">
+                        Commented on <a href="{% url 'entry-detail' comment.post.author.id comment.post.id %}">{{ comment.post.title }}</a>
+                    </div>
+                    <div style="color: var(--text-muted); font-size: 0.875rem;">{{ comment.published|timesince }} ago</div>
+                </div>
+                <div class="card-body">
+                    <p>{{ comment.comment|truncatewords:20 }}</p>
+                </div>
+            </div>
+            {% endfor %}
         </div>
-        <div class="card-body">
-            <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
-                <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--light-red); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--danger-red);">
-                    EM
-                </div>
-                <div>
-                    <strong>Emma Miller</strong>
-                    <div style="color: var(--text-muted); font-size: 0.875rem;">@emma</div>
-                </div>
-            </div>
-            <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
-                <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--light-green); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--success-green);">
-                    FG
-                </div>
-                <div>
-                    <strong>Frank Garcia</strong>
-                    <div style="color: var(--text-muted); font-size: 0.875rem;">@frank</div>
-                </div>
-            </div>
-            <div style="display: flex; gap: 1rem;">
-                <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--light-orange); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--warning-orange);">
-                    HL
-                </div>
-                <div>
-                    <strong>Hannah Lee</strong>
-                    <div style="color: var(--text-muted); font-size: 0.875rem;">@hannah</div>
-                </div>
-            </div>
+        {% else %}
+        <div style="text-align: center; padding: 2rem; color: var(--text-muted);">
+            <p>No comments yet.</p>
         </div>
+        {% endif %}
     </div>
 </div>
+
+<script>
+function likePost(postId) {
+    fetch(`/api/likes/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}'
+        },
+        body: JSON.stringify({
+            post_id: postId
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.message || 'Failed to like post');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Failed to like post');
+    });
+}
+
+function toggleFollow(authorId) {
+    const btn = document.getElementById('followBtn');
+    const currentText = btn.textContent.trim();
+    
+    let action;
+    if (currentText === 'Follow') {
+        action = 'follow';
+    } else if (currentText === 'Pending' || currentText === 'Unfollow') {
+        action = 'unfollow';
+    }
+    
+    fetch(`/api/follow/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}'
+        },
+        body: JSON.stringify({
+            author_id: authorId,
+            action: action
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            if (data.status === 'pending') {
+                btn.textContent = 'Pending';
+                btn.classList.remove('btn-primary');
+                btn.classList.add('btn-secondary');
+            } else if (data.status === 'accepted') {
+                btn.textContent = 'Unfollow';
+                btn.classList.remove('btn-primary');
+                btn.classList.add('btn-secondary');
+            } else {
+                btn.textContent = 'Follow';
+                btn.classList.remove('btn-secondary');
+                btn.classList.add('btn-primary');
+            }
+        } else {
+            alert(data.message || 'Failed to update follow status');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Failed to update follow status');
+    });
+}
+</script>
 {% endblock %}

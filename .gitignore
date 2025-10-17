@@ -16,6 +16,8 @@ build/
 dist/
 *.egg-info/
 
+projectSnow/db.sqlite3
+
 
 # Node modules
 node_modules/
