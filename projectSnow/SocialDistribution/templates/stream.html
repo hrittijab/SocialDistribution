@@ -16,7 +16,8 @@
 <div class="grid">
     {% if posts %}
         {% for post in posts %}
-        <div class="card" style="padding: 0; overflow: hidden;">
+        <div class="card" style="padding: 0; overflow: hidden; margin-bottom: 2rem;">
+            <!-- Post Header -->
             <div style="padding: 1rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color);">
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
                     {% if post.author.profile_image %}
@@ -34,59 +35,63 @@
                 <span class="status-tag status-{{ post.visibility|lower }}">{{ post.visibility }}</span>
             </div>
             
-            <!-- Post Image (if exists) -->
-            {% if post.image %}
-            <div style="background: #000; display: flex; align-items: center; justify-content: center;">
-                <img src="{{ post.image.url }}" alt="Post image" style="max-width: 100%; max-height: 600px; width: 100%; object-fit: contain;">
-            </div>
-            {% endif %}
-            
-            <!-- Post Actions (Instagram style) -->
-            <div style="padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color);">
-                <div style="display: flex; align-items: center; justify-content: space-between;">
-                    <div style="display: flex; gap: 1rem; align-items: center;">
-                        <button style="padding: 0; background: none; border: none; cursor: pointer; font-size: 1.5rem; color: var(--text-color);" onclick="likePost('{{ post.id }}')">Like</button>
-                        <a href="{% url 'entry-detail' post.author.id post.id %}" style="padding: 0; background: none; border: none; cursor: pointer; font-size: 1.5rem; text-decoration: none; color: var(--text-color);">Comment</a>
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 1rem;">
-                        <button style="padding: 0; background: none; border: none; cursor: pointer; font-size: 1.5rem; color: var(--text-color);">Share</button>
-                        {% if user.is_authenticated and user.author and user.author == post.author %}
-                        <a href="{% url 'entry-edit' post.author.id post.id %}" style="padding: 0; font-weight: 600; text-decoration: none; color: var(--primary-blue);">Edit</a>
-                        {% endif %}
-                    </div>
+            <!-- Main Content Area -->
+            <div style="background: white; padding: 2rem;">
+                {% if post.image %}
+                <img src="{{ post.image.url }}" alt="Post image" style="max-width: 100%; max-height: 500px; width: auto; height: auto; object-fit: contain; margin-bottom: 1rem;">
+                {% endif %}
+                
+                {% if post.title %}
+                <h3 style="margin: 0 0 1rem 0; color: var(--text-dark);">{{ post.title }}</h3>
+                {% endif %}
+                
+                {% if post.content %}
+                <div style="color: var(--text-color); line-height: 1.6;">
+                    {{ post.content|linebreaks }}
                 </div>
+                {% endif %}
+                
+                {% if not post.image and not post.title and not post.content %}
+                <div style="color: var(--text-muted); font-style: italic;">
+                    Empty post
+                </div>
+                {% endif %}
+            </div>
+            
+            <!-- Interaction Bar -->
+            <div style="background: #f8f9fa; padding: 1rem; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--border-color);">
+                <!-- Left: Like Button -->
+                <button onclick="likePost('{{ post.id }}')" style="background: var(--primary-blue); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
+                    Like
+                </button>
+                
+                <!-- Center: Comment Input -->
+                <form method="post" action="{% url 'add-comment' post.author.id post.id %}" style="flex: 1; margin: 0 1rem;">
+                    {% csrf_token %}
+                    <input type="text" name="comment" placeholder="add comment" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem;" required>
+                </form>
+                
+                <!-- Right: Share Button -->
+                <button style="background: var(--primary-blue); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
+                    Share
+                </button>
             </div>
             
             <!-- Like Count -->
-            <div style="padding: 0 1rem;">
-                <strong>{{ post.likes_count }} likes</strong>
+            {% if post.likes_count > 0 %}
+            <div style="padding: 0.5rem 1rem; background: white; border-top: 1px solid var(--border-color);">
+                <strong style="color: var(--text-dark);">{{ post.likes_count }} likes</strong>
             </div>
+            {% endif %}
             
-            <!-- Post Content -->
-            <div style="padding: 0.5rem 1rem;">
-                <div>
-                    <strong>{{ post.author.author_name }}</strong> <span style="margin-left: 0.5rem;">{{ post.title }}</span>
-                </div>
-                <div style="margin-top: 0.5rem; color: var(--text-color);">{{ post.content|truncatewords:50 }}</div>
-            </div>
-            
-            <!-- View all comments link -->
+            <!-- Comments Count -->
             {% if post.comments_count > 0 %}
-            <div style="padding: 0.5rem 1rem;">
+            <div style="padding: 0.5rem 1rem; background: white; border-top: 1px solid var(--border-color);">
                 <a href="{% url 'entry-detail' post.author.id post.id %}" style="color: var(--text-muted); text-decoration: none; font-size: 0.875rem;">
                     View all {{ post.comments_count }} comments
                 </a>
             </div>
             {% endif %}
-            
-            <!-- Add comment (Instagram style) -->
-            <div style="padding: 1rem; border-top: 1px solid var(--border-color);">
-                <form method="post" action="{% url 'add-comment' post.author.id post.id %}" style="display: flex; gap: 0.5rem;">
-                    {% csrf_token %}
-                    <input type="text" name="comment" placeholder="Add a comment..." class="form-input" style="flex: 1; border: none; padding: 0.5rem;" required>
-                    <button type="submit" class="btn btn-primary" style="padding: 0.5rem 1rem;">Post</button>
-                </form>
-            </div>
         </div>
         {% endfor %}
     {% else %}
@@ -99,4 +104,31 @@
         </div>
     {% endif %}
 </div>
+
+<script>
+function likePost(postId) {
+    fetch(`/api/likes/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}'
+        },
+        body: JSON.stringify({
+            post_id: postId
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.message || 'Failed to like post');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Failed to like post');
+    });
+}
+</script>
 {% endblock %}

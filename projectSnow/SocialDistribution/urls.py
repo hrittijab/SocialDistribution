@@ -41,11 +41,16 @@ urlpatterns = [
     # Comments API
     path('api/authors/<uuid:author_id>/posts/<uuid:post_id>/comments/', views.CommentListView.as_view(), name='comments-list-api'),
     path('api/authors/<uuid:author_id>/posts/<uuid:post_id>/comments/create/', views.CommentCreateView.as_view(), name='comment-create-api'),
+    path('api/posts/<uuid:post_id>/comments/', views.CommentListView.as_view(), name='post-comments-api'),
+    path('api/comments/create/', views.create_comment_api, name='create-comment-api'),
+    path('api/comments/<uuid:comment_id>/delete/', views.delete_comment_api, name='delete-comment-api'),
     
     # Likes API
     path('api/authors/<uuid:author_id>/posts/<uuid:post_id>/likes/', views.PostLikesView.as_view(), name='post-likes-api'),
     path('api/authors/<uuid:author_id>/liked/create/', views.LikeCreateView.as_view(), name='like-create-api'),
+    path('api/likes/', views.like_post_api, name='like-post-api'),
 
-    # Follwoing API
+    # Following API
     path("follow-requests/create", views.FollowingListView.as_view(), name="create-follow-requests"),
+    path('api/follow/', views.follow_author_api, name='follow-author-api'),
 ]

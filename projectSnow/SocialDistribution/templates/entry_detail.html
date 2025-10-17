@@ -4,9 +4,7 @@
 
 {% block content %}
 <div style="max-width: 600px; margin: 2rem auto;">
-    <!-- Post Card (Instagram style) -->
-    <div class="card" style="padding: 0; overflow: hidden;">
-        <!-- Post Header -->
+    <div class="card" style="padding: 0; overflow: hidden; margin-bottom: 2rem;">
         <div style="padding: 1rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color);">
             <div style="display: flex; align-items: center; gap: 0.75rem;">
                 {% if post.author.profile_image %}
@@ -17,50 +15,31 @@
                 </div>
                 {% endif %}
                 <div>
-                    <div><strong>{{ post.author.author_name }}</strong></div>
+                    <div><strong><a href="{% url 'profile' post.author.id %}" style="text-decoration: none; color: inherit;">{{ post.author.author_name }}</a></strong></div>
                     <div style="color: var(--text-muted); font-size: 0.875rem;">{{ post.published|timesince }} ago</div>
                 </div>
             </div>
-            <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
                 <span class="status-tag status-{{ post.visibility|lower }}">{{ post.visibility }}</span>
                 {% if user.is_authenticated and user.author and user.author == post.author %}
-                <a href="{% url 'entry-edit' post.author.id post.id %}" class="btn btn-secondary">Edit</a>
+                <a href="{% url 'entry-edit' post.author.id post.id %}" style="background: var(--primary-blue); color: white; border: none; padding: 0.4rem 0.8rem; border-radius: 6px; cursor: pointer; font-weight: 500; text-decoration: none; display: inline-block; font-size: 0.9rem;">
+                    Edit
+                </a>
                 {% endif %}
             </div>
         </div>
         
-        <!-- Post Image -->
-        {% if post.image %}
-        <div style="background: #000; display: flex; align-items: center; justify-content: center;">
-            <img src="{{ post.image.url }}" alt="Post image" style="max-width: 100%; max-height: 700px; width: 100%; object-fit: contain;">
-        </div>
-        {% endif %}
-        
-        <!-- Post Actions -->
-        <div style="padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color);">
-            <div style="display: flex; align-items: center; justify-content: space-between;">
-                <div style="display: flex; gap: 1rem; align-items: center;">
-                    <button style="padding: 0; background: none; border: none; cursor: pointer; font-weight: 600; color: var(--text-color);" onclick="likePost('{{ post.id }}')">Like</button>
-                    <button style="padding: 0; background: none; border: none; cursor: pointer; font-weight: 600; color: var(--text-color);" onclick="document.querySelector('input[name=comment]').focus()">Comment</button>
-                </div>
-                <div style="display: flex; align-items: center; gap: 1rem;">
-                    <button style="padding: 0; background: none; border: none; cursor: pointer; font-weight: 600; color: var(--text-color);">Share</button>
-                </div>
-            </div>
-        </div>
-        
-        <!-- Like Count -->
-        <div style="padding: 0.5rem 1rem;">
-            <strong>{{ post.likes_count }} likes</strong>
-        </div>
-        
-        <!-- Post Content -->
-        <div style="padding: 0.5rem 1rem;">
-            <div>
-                <strong>{{ post.author.author_name }}</strong> 
-                <span style="margin-left: 0.5rem; font-weight: 600;">{{ post.title }}</span>
-            </div>
-            <div style="margin-top: 0.5rem; line-height: 1.6;">
+        <div style="background: white; padding: 2rem;">
+            {% if post.image %}
+            <img src="{{ post.image.url }}" alt="Post image" style="max-width: 100%; max-height: 500px; width: auto; height: auto; object-fit: contain; margin-bottom: 1rem;">
+            {% endif %}
+            
+            {% if post.title %}
+            <h3 style="margin: 0 0 1rem 0; color: var(--text-dark);">{{ post.title }}</h3>
+            {% endif %}
+            
+            {% if post.content %}
+            <div style="color: var(--text-color); line-height: 1.6; text-align: left;">
                 {% if post.content_type == "text/markdown" %}
                     {{ post.content|safe }}
                 {% elif post.content_type == "text/html" %}
@@ -69,61 +48,106 @@
                     {{ post.content }}
                 {% endif %}
             </div>
-        </div>
-        
-        <!-- Comments Section (Instagram style - always visible) -->
-        <div id="comments-section" style="border-top: 1px solid var(--border-color); max-height: 400px; overflow-y: auto;">
-            {% if comments %}
-                {% for comment in comments %}
-                <div style="padding: 1rem; border-bottom: 1px solid var(--border-color);">
-                    <div style="display: flex; gap: 0.75rem;">
-                        {% if comment.author.profile_image %}
-                        <img src="{{ comment.author.profile_image }}" alt="{{ comment.author.author_name }}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;">
-                        {% else %}
-                        <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--light-blue); display: flex; align-items: center; justify-content: center; font-size: 0.875rem; color: var(--primary-blue); flex-shrink: 0;">
-                            {{ comment.author.author_name|slice:":2"|upper }}
-                        </div>
-                        {% endif %}
-                        <div style="flex: 1;">
-                            <div>
-                                <strong>{{ comment.author.author_name }}</strong>
-                                <span style="margin-left: 0.5rem;">{{ comment.comment }}</span>
-                            </div>
-                            <div style="margin-top: 0.25rem; color: var(--text-muted); font-size: 0.75rem; display: flex; gap: 1rem;">
-                                <span>{{ comment.published|timesince }} ago</span>
-                                <button style="background: none; border: none; padding: 0; cursor: pointer; color: var(--text-muted);">Like</button>
-                                {% if user.is_authenticated and user.author and user.author == comment.author %}
-                                <button style="background: none; border: none; padding: 0; cursor: pointer; color: var(--danger-red);" onclick="deleteComment('{{ comment.id }}')">Delete</button>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                {% endfor %}
             {% endif %}
         </div>
         
-        <!-- Add Comment Form (Instagram style) -->
-        <div style="padding: 1rem; border-top: 1px solid var(--border-color);">
-            <form method="post" action="{% url 'add-comment' post.author.id post.id %}" style="display: flex; gap: 0.5rem; align-items: center;">
+        <div style="background: #f8f9fa; padding: 1rem; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--border-color);">
+            <button onclick="likePost('{{ post.id }}')" style="background: var(--primary-blue); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
+                Like
+            </button>
+            
+            <form method="post" action="{% url 'add-comment' post.author.id post.id %}" style="flex: 1; margin: 0 1rem;">
                 {% csrf_token %}
-                <input type="text" name="comment" placeholder="Add a comment..." class="form-input" style="flex: 1; border: none; padding: 0.5rem;" required>
-                <button type="submit" style="background: none; border: none; color: var(--primary-blue); font-weight: 600; cursor: pointer; padding: 0.5rem;">Post</button>
+                <input type="text" name="comment" placeholder="add comment" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem;" required>
             </form>
+            
+            <button style="background: var(--primary-blue); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
+                Share
+            </button>
+        </div>
+        
+        {% if post.likes_count > 0 %}
+        <div style="padding: 0.5rem 1rem; background: white; border-top: 1px solid var(--border-color);">
+            <strong style="color: var(--text-dark);">{{ post.likes_count }} likes</strong>
+        </div>
+        {% endif %}
+        
+        <div style="background: white; border-top: 1px solid var(--border-color);">
+            <div style="padding: 1rem;">
+                <h4 style="margin: 0 0 1rem 0; color: var(--text-dark);">Comments</h4>
+                {% if comments %}
+                    {% for comment in comments %}
+                    <div style="margin-bottom: 1rem; padding: 0.75rem; background: #f8f9fa; border-radius: 6px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <strong style="color: var(--text-dark);">{{ comment.author.author_name }}</strong>
+                                <span style="color: var(--text-muted); font-size: 0.8rem;">{{ comment.published|timesince }} ago</span>
+                            </div>
+                            {% if user.is_authenticated and user.author and user.author == comment.author %}
+                            <button onclick="deleteComment('{{ comment.id }}')" style="background: var(--danger-red); color: white; border: none; padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem; font-weight: 500;">
+                                Delete
+                            </button>
+                            {% endif %}
+                        </div>
+                        <div style="color: var(--text-color);">{{ comment.comment }}</div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                        <p>No comments yet. Be the first to comment!</p>
+                    </div>
+                {% endif %}
+            </div>
         </div>
     </div>
 </div>
 
 <script>
 function likePost(postId) {
-    // Implement like functionality
-    console.log('Liking post:', postId);
+    fetch(`/api/likes/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}'
+        },
+        body: JSON.stringify({
+            post_id: postId
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.message || 'Failed to like post');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Failed to like post');
+    });
 }
 
 function deleteComment(commentId) {
     if (confirm('Are you sure you want to delete this comment?')) {
-        // Implement delete functionality
-        console.log('Deleting comment:', commentId);
+        fetch(`/api/comments/${commentId}/delete/`, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert(data.message || 'Failed to delete comment');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Failed to delete comment');
+        });
     }
 }
 </script>

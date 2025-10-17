@@ -322,8 +322,11 @@ class CommentListView(generics.ListAPIView):
     serializer_class = CommentSerializer
 
     def get_queryset(self):
-        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
-        post = get_object_or_404(Post, pk=self.kwargs['post_id'], author=author)
+        if 'author_id' in self.kwargs:
+            author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+            post = get_object_or_404(Post, pk=self.kwargs['post_id'], author=author)
+        else:
+            post = get_object_or_404(Post, pk=self.kwargs['post_id'])
         return Comment.objects.filter(post=post).order_by('-published')
 
 class CommentCreateView(generics.CreateAPIView):
@@ -371,3 +374,111 @@ class LikeCreateView(generics.CreateAPIView):
 class FollowingListView(generics.ListCreateAPIView):
     queryset = Following.objects.all()
     serializer_class = FollowingSerializer
+
+@login_required
+@require_POST
+def like_post_api(request):
+    import json
+    try:
+        data = json.loads(request.body)
+        post_id = data.get('post_id')
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        post = get_object_or_404(Post, pk=post_id)
+        author = request.user.author
+        
+        like, created = Like.objects.get_or_create(
+            author=author,
+            post=post
+        )
+        
+        if not created:
+            like.delete()
+            return JsonResponse({'success': True, 'action': 'unliked'})
+        
+        return JsonResponse({'success': True, 'action': 'liked'})
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
+
+@login_required
+@require_POST
+def follow_author_api(request):
+    import json
+    try:
+        data = json.loads(request.body)
+        author_id = data.get('author_id')
+        action = data.get('action')
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        followee = get_object_or_404(Author, pk=author_id)
+        follower = request.user.author
+        
+        if action == 'follow':
+            following, created = Following.objects.get_or_create(
+                follower=follower,
+                followee=followee,
+                defaults={'status': 'pending'}
+            )
+            return JsonResponse({'success': True, 'action': 'followed'})
+        elif action == 'unfollow':
+            Following.objects.filter(
+                follower=follower,
+                followee=followee
+            ).delete()
+            return JsonResponse({'success': True, 'action': 'unfollowed'})
+        
+        return JsonResponse({'success': False, 'message': 'Invalid action'})
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
+
+@login_required
+@require_POST
+def create_comment_api(request):
+    import json
+    try:
+        data = json.loads(request.body)
+        post_id = data.get('post_id')
+        comment_text = data.get('comment')
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        if not post_id or not comment_text:
+            return JsonResponse({'success': False, 'message': 'Missing post_id or comment'})
+        
+        post = get_object_or_404(Post, pk=post_id)
+        author = request.user.author
+        
+        comment = Comment.objects.create(
+            author=author,
+            post=post,
+            comment=comment_text,
+            content_type='text/plain'
+        )
+        
+        return JsonResponse({'success': True, 'comment_id': str(comment.id)})
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
+
+@login_required
+def delete_comment_api(request, comment_id):
+    if request.method != 'DELETE':
+        return JsonResponse({'success': False, 'message': 'Invalid method'})
+    
+    try:
+        comment = get_object_or_404(Comment, pk=comment_id)
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        if comment.author != request.user.author:
+            return JsonResponse({'success': False, 'message': 'Permission denied'})
+        
+        comment.delete()
+        return JsonResponse({'success': True})
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
