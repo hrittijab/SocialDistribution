@@ -261,24 +261,29 @@ def entry_edit_view(request, author_id, post_id):
     })
 
 
+@login_required
 def entry_detail_view(request, author_id, post_id):
-    """Render the entry detail page with comments"""
     author = get_object_or_404(Author, pk=author_id)
-    post = get_object_or_404(Post, pk=post_id, author=author)
-    if post.visibility == "DELETED" and not request.user.is_superuser:
-        messages.error(request, "This post is no longer available.")
+    entry = get_object_or_404(Post, pk=post_id, author=author)
+
+    if entry.visibility == Entry.UNLISTED:
+        return render(request, "entry_detail.html", {"post": entry, "author": author})
+
+    visible_entries = get_visible_entries(request.user, author)
+    if entry not in visible_entries:
+        messages.error(request, "You don't have permission to view this entry.")
         return redirect("stream")
-    comments = post.comments.all().order_by('-published')
-    
-    # Add counts
-    post.comments_count = post.comments.count()
-    post.likes_count = post.likes.count()
-    
-    return render(request, 'entry_detail.html', {
-        'post': post,
-        'author': author,
-        'comments': comments,
+
+    comments = entry.comments.all().order_by("-published")
+    entry.comments_count = comments.count()
+    entry.likes_count = entry.likes.count()
+
+    return render(request, "entry_detail.html", {
+        "post": entry,
+        "author": author,
+        "comments": comments,
     })
+
 
 # Following views and Django rest framework API views
 @login_required
