@@ -55,5 +55,13 @@ urlpatterns = [
     path('api/likes/', views.like_post_api, name='like-post-api'),
 
     # Following API
+        path("follow/requests/", views.followReqs, name="followReqs"),
+      path("api/follow/", views.follow_author_api, name="follow-author-api"),
+
+    # actions for the buttons in your JS:
+    # Follow request actions
+    path("follow-requests/<int:pk>/accept/", views.accept_follow_request, name="accept-follow"),
+    path("follow-requests/<int:pk>/reject/", views.reject_follow_request, name="reject-follow"),
+path("follow-requests/<int:pk>/unfollow/", views.unfollow, name="unfollow-follow"),
     
 ]

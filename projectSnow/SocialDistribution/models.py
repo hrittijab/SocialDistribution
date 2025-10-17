@@ -72,28 +72,24 @@ class Post(models.Model):
 
 
 class Following(models.Model):
-
-    # Follower and Followee attributes rely on author.
     follower = models.ForeignKey(Author, on_delete=models.CASCADE, related_name="following")
     followee = models.ForeignKey(Author, on_delete=models.CASCADE, related_name="followers")
 
-    # Status choices for follow requests
     STATUS_CHOICES = [
         ("pending", "Pending"),
         ("accepted", "Accepted"),
         ("rejected", "Rejected"),
     ]
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending")
-
-
-    # Add current date upon first creation
+    friend = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
-    # Check if follower and followee are friends
-    friend = models.BooleanField(default=False)
-        
+    class Meta:
+        unique_together = ('follower', 'followee')
+
     def __str__(self):
-        return f"Follower: {self.follower}, Followee: {self.followee}"
+        return f"{self.follower} → {self.followee} ({self.status})"
+
     
 class Entry(models.Model):
     PUBLIC = "PUBLIC"

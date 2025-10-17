@@ -329,35 +329,64 @@ def add_comment_view(request, author_id, post_id):
 
 @login_required
 def authors_list_view(request):
-    """List all authors"""
-    authors = Author.objects.all()
-    return render(request, 'authors_list.html', {
-        'authors': authors
-    })
+    """List all authors with their follow status for current user"""
+    if not hasattr(request.user, 'author'):
+        messages.error(request, "You need to create an author profile first.")
+        return redirect('home')
 
-# Accept a follow request
+    current_author = request.user.author
+    authors = Author.objects.exclude(id=current_author.id)
+    following_map = {
+        f.followee.id: f.status
+        for f in Following.objects.filter(follower=current_author)
+    }
+    for author in authors:
+        my_status = following_map.get(author.id)
+        reverse = Following.objects.filter(
+            follower=author, followee=current_author, status='accepted'
+        ).exists()
+
+        if my_status == "accepted" and reverse:
+            author.follow_status = "friends"
+        else:
+            author.follow_status = my_status or "none"
+
+    return render(request, 'authors_list.html', {'authors': authors})
+
+
 @login_required
 @require_POST
 def accept_follow_request(request, pk):
     try:
         follow_req = get_object_or_404(Following, id=pk)
-        
+
         if not hasattr(request.user, 'author'):
-            return JsonResponse({"error": "Author profile required"}, status=400)
-        
+            return JsonResponse({"success": False, "error": "Author profile required"}, status=400)
+
         if follow_req.followee != request.user.author:
-            return JsonResponse({"error": "Permission denied"}, status=403)
-        
+            return JsonResponse({"success": False, "error": "Permission denied"}, status=403)
+
         follow_req.status = "accepted"
-        follow_req.friend = Following.objects.filter(
+        reciprocal = Following.objects.filter(
             follower=follow_req.followee,
             followee=follow_req.follower,
             status="accepted"
-        ).exists()
+        ).first()
+        if reciprocal:
+            follow_req.friend = True
+            reciprocal.friend = True
+            reciprocal.save()
+
         follow_req.save()
-        return JsonResponse({"detail": "Follow request accepted"})
+        return JsonResponse({"success": True, "message": "Follow request accepted."})
+
+    except Following.DoesNotExist:
+        return JsonResponse({"success": False, "error": "Follow request not found."}, status=404)
     except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+        import traceback
+        print("ERROR in accept_follow_request:", traceback.format_exc())  # log to console
+        return JsonResponse({"success": False, "error": str(e)}, status=500)
+
 
 # Reject a follow request
 @login_required
@@ -517,7 +546,6 @@ def like_post_api(request):
 
 @login_required
 @require_POST
-@login_required
 def follow_author_api(request):
     if request.method != 'POST':
         return JsonResponse({'success': False, 'message': 'Invalid method'})
@@ -604,31 +632,8 @@ def delete_comment_api(request, comment_id):
     except Exception as e:
         return JsonResponse({'success': False, 'message': str(e)})
 
-def reject_follow_request(request, pk):
-    follow_req = get_object_or_404(Following, id=pk)
-    follow_req.status = "rejected"
-    follow_req.save()
-    return JsonResponse({"detail": "Follow request rejected"})
-
-# Unfollow someone you follow
-@login_required
-@require_POST
-def unfollow(request, pk):
-    follow_req = get_object_or_404(Following, id=pk)
-    follow_req.delete()
-    return JsonResponse({"detail": "Unfollowed successfully"})
 
 
-# Accept a follow request
-@login_required
-@require_POST
-def accept_follow_request(request, pk):
-    follow_req = get_object_or_404(Following, id=pk)
-    follow_req.status = "accepted"
-    follow_req.friend = Following.objects.filter(
-        follower=follow_req.followee,
-        followee=follow_req.follower,
-        status="accepted"
-    ).exists()
-    follow_req.save()
-    return JsonResponse({"detail": "Follow request accepted"})
+
+
+
