@@ -1,9 +1,8 @@
 from rest_framework import serializers
-from .models import Author, Post, Entry, Comment, Like
+from .models import Author, Post, Entry, Comment, Like, Following
 
 class AuthorSerializer(serializers.ModelSerializer):
     author_url = serializers.SerializerMethodField()
-
 
     class Meta:
         model = Author
@@ -28,6 +27,51 @@ class PostSerializer(serializers.ModelSerializer):
         return Post.objects.create(**validated_data)
         
 
+
+class FollowingSerializer(serializers.ModelSerializer):
+    
+    # Nested representation of follower and followee
+    follower = AuthorSerializer(read_only=True)
+    followee = AuthorSerializer(read_only=True)
+
+    # IDs for creating/updating follow relationships
+    follower_id = serializers.PrimaryKeyRelatedField(
+        source="follower",
+        queryset=Author.objects.all(),
+        write_only=True
+    )
+
+    followee_id = serializers.PrimaryKeyRelatedField(
+        source="followee",
+        queryset=Author.objects.all(),
+        write_only=True
+    )
+
+    friend = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Following
+        fields = [
+            "id",
+            "follower",
+            "followee",
+            "follower_id",
+            "followee_id",
+            "status",       
+            "friend",
+            "created_at",
+        ]
+        read_only_fields = ["id", "created_at"]
+
+    def get_friend(self, obj):
+
+        # Friends only if both follow each other and both follows are approved
+        return Following.objects.filter(
+            follower=obj.followee,
+            followee=obj.follower,
+            status='approved'  
+        ).exists() and obj.status == 'approved'
+    
 
 class EntrySerializer(serializers.ModelSerializer):
     entry_url = serializers.SerializerMethodField()

@@ -4,10 +4,11 @@ from django.contrib.auth import login, authenticate, logout
 from django.contrib.auth.models import User
 from django.views.decorators.http import require_POST
 from django.contrib import messages
+from django.http import JsonResponse
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
-from .models import Author, Post, Entry, Comment, Like
-from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer
+from .models import Author, Post, Entry, Comment, Like, Following
+from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer
 from .visibility_utils import get_visible_entries
 
 
@@ -207,6 +208,9 @@ def entry_detail_view(request, author_id, post_id):
         'comments': comments,
     })
 
+# Following views and Django rest framework API views
+def followReqs(request):
+    return render(request, "follow_requests.html")
 
 @login_required
 @require_POST
@@ -241,6 +245,36 @@ def authors_list_view(request):
         'authors': authors
     })
 
+# Accept a follow request
+@login_required
+@require_POST
+def accept_follow_request(request, pk):
+    follow_req = get_object_or_404(Following, id=pk)
+    follow_req.status = "accepted"
+    follow_req.friend = Following.objects.filter(
+        follower=follow_req.followee,
+        followee=follow_req.follower,
+        status="accepted"
+    ).exists()
+    follow_req.save()
+    return JsonResponse({"detail": "Follow request accepted"})
+
+# Reject a follow request
+@login_required
+@require_POST
+def reject_follow_request(request, pk):
+    follow_req = get_object_or_404(Following, id=pk)
+    follow_req.status = "rejected"
+    follow_req.save()
+    return JsonResponse({"detail": "Follow request rejected"})
+
+# Unfollow someone you follow
+@login_required
+@require_POST
+def unfollow(request, pk):
+    follow_req = get_object_or_404(Following, id=pk)
+    follow_req.delete()
+    return JsonResponse({"detail": "Unfollowed successfully"})
 
 # ========== API Views ==========
 
@@ -265,15 +299,14 @@ class PostListCreateView(generics.ListCreateAPIView):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         serializer.save(author=author)
 
-
-class PostDetailView(generics.RetrieveDestroyAPIView):
+class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = PostSerializer
 
     def get_queryset(self):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         return Post.objects.filter(author=author)
-
-
+        
+    
 class VisibleEntriesView(generics.ListAPIView):
     serializer_class = EntrySerializer
     permission_classes = [permissions.AllowAny]
@@ -282,7 +315,6 @@ class VisibleEntriesView(generics.ListAPIView):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         viewer = self.request.user if self.request.user.is_authenticated else None
         return get_visible_entries(viewer, author)
-
 
 # Comment API Views
 class CommentListView(generics.ListAPIView):
@@ -293,7 +325,6 @@ class CommentListView(generics.ListAPIView):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         post = get_object_or_404(Post, pk=self.kwargs['post_id'], author=author)
         return Comment.objects.filter(post=post).order_by('-published')
-
 
 class CommentCreateView(generics.CreateAPIView):
     """Create a comment on a post"""
@@ -335,3 +366,8 @@ class LikeCreateView(generics.CreateAPIView):
             serializer.save(author=author, comment=comment)
         else:
             raise ValueError("Must specify either post_id or comment_id")
+
+# Following API views
+class FollowingListView(generics.ListCreateAPIView):
+    queryset = Following.objects.all()
+    serializer_class = FollowingSerializer

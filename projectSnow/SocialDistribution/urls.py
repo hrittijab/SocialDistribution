@@ -2,6 +2,7 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    
     # ========== Authentication URLs ==========
     path('', views.home_view, name='home'),
     path('login/', views.login_view, name='login'),
@@ -19,6 +20,13 @@ urlpatterns = [
     path('authors/<uuid:author_id>/posts/<uuid:post_id>/', views.entry_detail_view, name='entry-detail'),
     path('authors/<uuid:author_id>/posts/<uuid:post_id>/edit/', views.entry_edit_view, name='entry-edit'),
     path('authors/<uuid:author_id>/posts/<uuid:post_id>/comment/', views.add_comment_view, name='add-comment'),
+
+    # Following URLs
+    path("follow-requests/", views.followReqs, name="follow-requests"),
+    path("follow-requests/<uuid:pk>/accept/", views.accept_follow_request, name="accept-follow-request"),
+    path("follow-requests/<uuid:pk>/reject/", views.reject_follow_request, name="reject-follow-request"),
+    path("follow-requests/<uuid:pk>/unfollow/", views.unfollow, name="unfollow"),
+
     
     # ========== API URLs ==========
     # Authors API
@@ -37,4 +45,7 @@ urlpatterns = [
     # Likes API
     path('api/authors/<uuid:author_id>/posts/<uuid:post_id>/likes/', views.PostLikesView.as_view(), name='post-likes-api'),
     path('api/authors/<uuid:author_id>/liked/create/', views.LikeCreateView.as_view(), name='like-create-api'),
+
+    # Follwoing API
+    path("follow-requests/create", views.FollowingListView.as_view(), name="create-follow-requests"),
 ]
