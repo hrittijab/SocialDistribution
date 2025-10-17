@@ -4,9 +4,9 @@ from django.contrib.auth import login, authenticate, logout
 from django.contrib.auth.models import User
 from django.views.decorators.http import require_POST
 from django.contrib import messages
-from django.http import JsonResponse
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
+from django.http import JsonResponse
 from .models import Author, Post, Entry, Comment, Like, Following
 from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer
 from .visibility_utils import get_visible_entries
@@ -87,15 +87,12 @@ def stream_view(request):
     filter_type = request.GET.get("filter", "all")
 
     if request.user.is_superuser:
-        # Admin sees everything
         posts = Post.objects.all()
     else:
-        # Normal users: hide deleted posts
         my_posts = Post.objects.filter(author=viewer).exclude(visibility="DELETED")
         public_posts = Post.objects.filter(visibility="PUBLIC").exclude(author=viewer).exclude(visibility="DELETED")
         posts = (my_posts | public_posts).distinct()
 
-    # Apply optional filters
     if filter_type == "public":
         posts = posts.filter(visibility="PUBLIC")
     elif filter_type == "friends":
@@ -105,7 +102,6 @@ def stream_view(request):
 
     posts = posts.order_by("-published")
 
-    # Add counts for your template
     for post in posts:
         post.comments_count = post.comments.count()
         post.likes_count = post.likes.count()
@@ -118,20 +114,29 @@ def stream_view(request):
 
 @login_required
 def entry_delete_view(request, author_id, post_id):
-    """Soft delete a post by marking visibility = DELETED."""
+    """Delete a post (soft delete for author, hard delete for admin)."""
     post = get_object_or_404(Post, pk=post_id, author_id=author_id)
 
-    # Only author can delete their own post
-    if hasattr(post.author, "user") and post.author.user != request.user:
-        messages.error(request, "You can only delete your own posts.")
+    if request.method != "POST":
+        messages.error(request, "Invalid delete request.")
         return redirect("entry-detail", author_id=author_id, post_id=post_id)
 
-    # Actually mark as deleted
-    post.visibility = "DELETED"  # ✅ uppercase string matches your choices
-    post.save(update_fields=["visibility"])
+    if request.user.is_superuser:
+        post.delete()
+        messages.success(request, "Post permanently deleted by admin.")
+        return redirect("stream")
 
-    messages.success(request, "Post deleted successfully.")
+    if hasattr(post.author, "user") and post.author.user == request.user:
+        post.visibility = "DELETED"
+        post.save(update_fields=["visibility"])
+        messages.success(request, "Post deleted successfully.")
+    else:
+        messages.error(request, "You can only delete your own posts.")
+
     return redirect("stream")
+
+
+
 
 
 
@@ -234,7 +239,6 @@ def entry_edit_view(request, author_id, post_id):
     """Edit an existing entry/post"""
     post = get_object_or_404(Post, pk=post_id, author_id=author_id)
     
-    # Only allow the author to edit their own post
     if hasattr(post.author, 'user') and post.author.user != request.user:
         messages.error(request, 'You can only edit your own posts')
         return redirect('entry-detail', author_id=author_id, post_id=post_id)
@@ -382,6 +386,7 @@ def unfollow(request, pk):
     follow_req.delete()
     return JsonResponse({"detail": "Unfollowed successfully"})
 
+
 # ========== API Views ==========
 
 class AuthorListView(generics.ListCreateAPIView):
@@ -405,14 +410,15 @@ class PostListCreateView(generics.ListCreateAPIView):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         serializer.save(author=author)
 
-class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
+
+class PostDetailView(generics.RetrieveDestroyAPIView):
     serializer_class = PostSerializer
 
     def get_queryset(self):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         return Post.objects.filter(author=author)
-        
-    
+
+
 class VisibleEntriesView(generics.ListAPIView):
     serializer_class = EntrySerializer
     permission_classes = [permissions.AllowAny]
@@ -421,6 +427,7 @@ class VisibleEntriesView(generics.ListAPIView):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         viewer = self.request.user if self.request.user.is_authenticated else None
         return get_visible_entries(viewer, author)
+
 
 # Comment API Views
 class CommentListView(generics.ListAPIView):
@@ -434,6 +441,7 @@ class CommentListView(generics.ListAPIView):
         else:
             post = get_object_or_404(Post, pk=self.kwargs['post_id'])
         return Comment.objects.filter(post=post).order_by('-published')
+
 
 class CommentCreateView(generics.CreateAPIView):
     """Create a comment on a post"""
@@ -475,7 +483,6 @@ class LikeCreateView(generics.CreateAPIView):
             serializer.save(author=author, comment=comment)
         else:
             raise ValueError("Must specify either post_id or comment_id")
-
 # Following API views
 class FollowingListView(generics.ListCreateAPIView):
     queryset = Following.objects.all()
@@ -596,3 +603,32 @@ def delete_comment_api(request, comment_id):
         return JsonResponse({'success': True})
     except Exception as e:
         return JsonResponse({'success': False, 'message': str(e)})
+
+def reject_follow_request(request, pk):
+    follow_req = get_object_or_404(Following, id=pk)
+    follow_req.status = "rejected"
+    follow_req.save()
+    return JsonResponse({"detail": "Follow request rejected"})
+
+# Unfollow someone you follow
+@login_required
+@require_POST
+def unfollow(request, pk):
+    follow_req = get_object_or_404(Following, id=pk)
+    follow_req.delete()
+    return JsonResponse({"detail": "Unfollowed successfully"})
+
+
+# Accept a follow request
+@login_required
+@require_POST
+def accept_follow_request(request, pk):
+    follow_req = get_object_or_404(Following, id=pk)
+    follow_req.status = "accepted"
+    follow_req.friend = Following.objects.filter(
+        follower=follow_req.followee,
+        followee=follow_req.follower,
+        status="accepted"
+    ).exists()
+    follow_req.save()
+    return JsonResponse({"detail": "Follow request accepted"})
