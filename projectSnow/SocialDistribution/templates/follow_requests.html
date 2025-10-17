@@ -76,7 +76,7 @@
                     <button class="btn btn-success" onclick="acceptRequest('{{ req.id }}')">Accept</button>
                     <button class="btn btn-danger" onclick="rejectRequest('{{ req.id }}')">Reject</button>
                 {% elif req.status == "accepted" %}
-                    <button class="btn btn-danger" onclick="unfollow('{{ req.follower.id }}')">Unfollow</button>
+                    <button class="btn btn-danger" onclick="unfollow('{{ req.id }}')">Unfollow</button>
                 {% elif req.status == "rejected" %}
                     <button class="btn btn-primary" onclick="acceptRequest('{{ req.id }}')">Accept Now</button>
                 {% endif %}
