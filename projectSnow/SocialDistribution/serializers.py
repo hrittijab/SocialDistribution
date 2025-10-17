@@ -1,6 +1,7 @@
 """
 Responses taken from ChatGPT: This is the API specs for comments and likes given by the project description check if the code matches and make any necessary changes
 Responses taken from ChatGPT: The follow button doesnt work and no follow requests are being sent through even with the follow model already implemented, add the necessary fixes.
+Responses taken from ChatGPT: Check that the serializers match the API specs given by the project description and make any necessary changes.
 """
 from rest_framework import serializers
 from .models import Author, Post, Entry, Comment, Like, Following
@@ -22,18 +23,51 @@ class AuthorSerializer(serializers.ModelSerializer):
         }
 
 class PostSerializer(serializers.ModelSerializer):
-    post_url = serializers.SerializerMethodField()
     class Meta:
         model = Post
-        fields = ['id', 'author', 'title', 'description', 'content', 'image', 'post_url']
+        fields = ['id', 'title', 'description', 'content', 'content_type', 'visibility', 'image']
 
-    def get_post_url(self, obj):
-        return obj.get_url()
+    def to_representation(self, instance):
+        """Convert to CMPUT 404 spec Entry object format"""
+        comments_list = instance.comments.all().order_by('-published')[:5]
+        comments_data = {
+            "type": "comments",
+            "id": f"{instance.get_url()}/comments",
+            "web": f"{instance.get_web_url()}",
+            "page_number": 1,
+            "size": 5,
+            "count": instance.comments.count(),
+            "src": CommentSerializer(comments_list, many=True).data if comments_list else []
+        }
+        
+        likes_list = instance.likes.all().order_by('-published')[:5]
+        likes_data = {
+            "type": "likes",
+            "id": f"{instance.get_url()}/likes",
+            "web": f"{instance.get_web_url()}",
+            "page_number": 1,
+            "size": 50,
+            "count": instance.likes.count(),
+            "src": LikeSerializer(likes_list, many=True).data if likes_list else []
+        }
+        
+        return {
+            "type": "entry",
+            "id": instance.get_url(),
+            "title": instance.title,
+            "web": instance.get_web_url(),
+            "description": instance.description or "",
+            "contentType": instance.content_type,
+            "content": instance.content,
+            "author": AuthorSerializer(instance.author).data,
+            "comments": comments_data,
+            "likes": likes_data,
+            "published": instance.published.isoformat(),
+            "visibility": instance.visibility
+        }
     
-    def create(self,validated_data):
-        '''
-        Create and return a new post
-        '''
+    def create(self, validated_data):
+        """Create and return a new post"""
         return Post.objects.create(**validated_data)
         
 
@@ -85,14 +119,42 @@ class FollowingSerializer(serializers.ModelSerializer):
     
 
 class EntrySerializer(serializers.ModelSerializer):
-    entry_url = serializers.SerializerMethodField()
-
     class Meta:
         model = Entry
-        fields = ['id', 'author', 'title', 'content', 'visibility', 'published', 'entry_url']
+        fields = ['id', 'title', 'content', 'visibility']
 
-    def get_entry_url(self, obj):
-        return f"{obj.author.node_url}/authors/{obj.author.id}/entries/{obj.id}"
+    def to_representation(self, instance):
+        """Convert to CMPUT 404 spec Entry object format"""
+        return {
+            "type": "entry",
+            "id": f"{instance.author.node_url}/api/authors/{instance.author.id}/entries/{instance.id}",
+            "title": instance.title,
+            "web": f"{instance.author.node_url}/authors/{instance.author.id}/entries/{instance.id}",
+            "description": "",
+            "contentType": "text/plain",
+            "content": instance.content,
+            "author": AuthorSerializer(instance.author).data,
+            "comments": {
+                "type": "comments",
+                "id": f"{instance.author.node_url}/api/authors/{instance.author.id}/entries/{instance.id}/comments",
+                "web": f"{instance.author.node_url}/authors/{instance.author.id}/entries/{instance.id}",
+                "page_number": 1,
+                "size": 5,
+                "count": 0,
+                "src": []
+            },
+            "likes": {
+                "type": "likes",
+                "id": f"{instance.author.node_url}/api/authors/{instance.author.id}/entries/{instance.id}/likes",
+                "web": f"{instance.author.node_url}/authors/{instance.author.id}/entries/{instance.id}",
+                "page_number": 1,
+                "size": 50,
+                "count": 0,
+                "src": []
+            },
+            "published": instance.published.isoformat(),
+            "visibility": instance.visibility
+        }
 
 
 class LikeSerializer(serializers.ModelSerializer):

@@ -100,7 +100,7 @@ document.getElementById('createPostForm').addEventListener('submit', function(e)
   
   const csrftoken = getCookie('csrftoken');
   
-  fetch('/api/authors/{{ user.author.id }}/posts/', {
+  fetch('/api/authors/{{ user.author.id }}/entries/', {
     method: 'POST',
     headers: {
       'X-CSRFToken': csrftoken

@@ -121,7 +121,7 @@ document.getElementById('editPostForm').addEventListener('submit', function(e) {
   
   const csrftoken = getCookie('csrftoken');
   
-  fetch('/api/authors/{{ post.author.id }}/posts/{{ post.id }}/', {
+  fetch('/api/authors/{{ post.author.id }}/entries/{{ post.id }}/', {
     method: 'PUT',
     headers: {
       'X-CSRFToken': csrftoken
@@ -159,7 +159,7 @@ function deletePost() {
   
   const csrftoken = getCookie('csrftoken');
   
-  fetch('/api/authors/{{ post.author.id }}/posts/{{ post.id }}/', {
+  fetch('/api/authors/{{ post.author.id }}/entries/{{ post.id }}/', {
     method: 'DELETE',
     headers: {
       'X-CSRFToken': csrftoken

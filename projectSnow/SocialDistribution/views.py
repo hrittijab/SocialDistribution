@@ -469,9 +469,11 @@ def like_post_api(request):
         
         if not created:
             like.delete()
-            return JsonResponse({'success': True, 'action': 'unliked'})
+            new_count = post.likes.count()
+            return JsonResponse({'success': True, 'action': 'unliked', 'like_count': new_count})
         
-        return JsonResponse({'success': True, 'action': 'liked'})
+        new_count = post.likes.count()
+        return JsonResponse({'success': True, 'action': 'liked', 'like_count': new_count})
     except Exception as e:
         return JsonResponse({'success': False, 'message': str(e)})
 
@@ -540,7 +542,18 @@ def create_comment_api(request):
             content_type='text/plain'
         )
         
-        return JsonResponse({'success': True, 'comment_id': str(comment.id)})
+        return JsonResponse({
+            'success': True, 
+            'comment_id': str(comment.id),
+            'comment': {
+                'id': str(comment.id),
+                'author_name': author.author_name,
+                'comment': comment.comment,
+                'published': comment.published.isoformat(),
+                'likes_count': 0
+            },
+            'new_comment_count': post.comments.count()
+        })
     except Exception as e:
         return JsonResponse({'success': False, 'message': str(e)})
 
@@ -591,7 +604,8 @@ def like_comment_api(request, comment_id):
         )
         print(f"Like created: {like.id}")
         
-        return JsonResponse({'success': True, 'like_id': str(like.id), 'message': 'Comment liked successfully'})
+        new_count = comment.likes.count()
+        return JsonResponse({'success': True, 'like_id': str(like.id), 'like_count': new_count, 'message': 'Comment liked successfully'})
     except Exception as e:
         print(f"Error liking comment: {e}")
         import traceback

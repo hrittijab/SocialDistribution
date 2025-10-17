@@ -1,5 +1,7 @@
 <!--
 Responses taken from ChatGPT: The follow button doesnt work and no follow requests are being sent through even with the follow model already implemented, add the necessary fixes.
+Responses from ChatGPT: Seems like backend is not using API responses...edit to make sure that api responses are being used.
+
 -->
 
 {% extends "base.html" %}
@@ -50,7 +52,7 @@ Responses taken from ChatGPT: The follow button doesnt work and no follow reques
 <!-- Follow Requests List -->
 <div class="grid grid-2">
     {% for req in follow_requests %}
-    <div class="card">
+    <div id="follow-request-{{ req.id }}" class="card">
         <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
             <div style="display: flex; gap: 1rem; align-items: center;">
                 <!-- Avatar -->
@@ -65,7 +67,7 @@ Responses taken from ChatGPT: The follow button doesnt work and no follow reques
             </div>
 
             <!-- Status -->
-            <span class="status-tag status-{{ req.status }}">
+            <span id="status-{{ req.id }}" class="status-tag status-{{ req.status }}">
                 {{ req.status|title }}
             </span>
         </div>
@@ -75,7 +77,7 @@ Responses taken from ChatGPT: The follow button doesnt work and no follow reques
                 {% if req.follower.github %}GitHub: {{ req.follower.github }}{% else %}No additional info available.{% endif %}
             </p>
 
-            <div style="display: flex; gap: 1rem;">
+            <div id="actions-{{ req.id }}" style="display: flex; gap: 1rem;">
                 {% if req.status == "pending" %}
                     <button class="btn btn-success" onclick="acceptRequest('{{ req.id }}')">Accept</button>
                     <button class="btn btn-danger" onclick="rejectRequest('{{ req.id }}')">Reject</button>
@@ -109,8 +111,19 @@ async function acceptRequest(followID) {
         const data = await response.json();
         
         if (response.ok) {
+            const statusTag = document.getElementById('status-' + followID);
+            const actionsDiv = document.getElementById('actions-' + followID);
+            const profileLink = actionsDiv.querySelector('a').href;
+            
+            statusTag.textContent = 'Accepted';
+            statusTag.className = 'status-tag status-accepted';
+            
+            actionsDiv.innerHTML = `
+                <button class="btn btn-danger" onclick="unfollow('${followID}')">Unfollow</button>
+                <a href="${profileLink}" class="btn btn-secondary">View Profile</a>
+            `;
+            
             alert("Follow request accepted!");
-            location.reload();
         } else {
             alert(`Error: ${data.error || 'Failed to accept follow request'}`);
         }
@@ -135,8 +148,19 @@ async function rejectRequest(followID) {
         const data = await response.json();
         
         if (response.ok) {
+            const statusTag = document.getElementById('status-' + followID);
+            const actionsDiv = document.getElementById('actions-' + followID);
+            const profileLink = actionsDiv.querySelector('a').href;
+            
+            statusTag.textContent = 'Rejected';
+            statusTag.className = 'status-tag status-rejected';
+            
+            actionsDiv.innerHTML = `
+                <button class="btn btn-primary" onclick="acceptRequest('${followID}')">Accept Now</button>
+                <a href="${profileLink}" class="btn btn-secondary">View Profile</a>
+            `;
+            
             alert("Follow request rejected!");
-            location.reload();
         } else {
             alert(`Error: ${data.error || 'Failed to reject follow request'}`);
         }
@@ -161,8 +185,13 @@ async function unfollow(followID) {
         const data = await response.json();
         
         if (response.ok) {
+            const requestCard = document.getElementById('follow-request-' + followID);
+            requestCard.style.transition = 'opacity 0.3s';
+            requestCard.style.opacity = '0';
+            setTimeout(() => {
+                requestCard.remove();
+            }, 300);
             alert("Unfollowed successfully!");
-            location.reload();
         } else {
             alert(`Error: ${data.error || 'Failed to unfollow'}`);
         }
