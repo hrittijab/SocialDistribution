@@ -57,9 +57,9 @@
         Like
       </button>
 
-      <form method="post" action="{% url 'add-comment' post.author.id post.id %}" style="flex: 1; margin: 0 1rem;">
+      <form onsubmit="addComment(event, '{{ post.id }}', '{{ post.author.id }}')" style="flex: 1; margin: 0 1rem;">
         {% csrf_token %}
-        <input type="text" name="comment" placeholder="Add a comment..." style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem;" required>
+        <input type="text" name="comment" id="comment-{{ post.id }}" placeholder="Add a comment..." style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem;" required>
       </form>
 
       <button style="background: var(--primary-blue); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
@@ -164,6 +164,48 @@ function getCookie(name) {
     }
   }
   return cookieValue;
+}
+
+function addComment(event, postId, authorId) {
+  event.preventDefault();
+  
+  const commentInput = document.getElementById('comment-' + postId);
+  const commentText = commentInput.value.trim();
+  
+  if (!commentText) {
+    alert('Please enter a comment');
+    return;
+  }
+  
+  const csrftoken = getCookie('csrftoken');
+  
+  fetch('/api/comments/create/', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': csrftoken
+    },
+    body: JSON.stringify({
+      post_id: postId,
+      comment: commentText
+    })
+  })
+  .then(response => {
+    if (!response.ok) {
+      return response.json().then(data => {
+        throw new Error(data.message || 'Failed to add comment');
+      });
+    }
+    return response.json();
+  })
+  .then(data => {
+    commentInput.value = '';
+    location.reload();
+  })
+  .catch(error => {
+    console.error('Error:', error);
+    alert('Failed to add comment: ' + error.message);
+  });
 }
 
 function likeComment(commentId) {

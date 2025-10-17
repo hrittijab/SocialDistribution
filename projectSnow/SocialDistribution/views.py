@@ -2,6 +2,7 @@
 Responses taken from ChatGPT: The follow button doesnt work and no follow requests are being sent through even with the follow model already implemented, add the necessary fixes.
 Responses taken from ChatGPT: view all comments doesnt work after the latest pull
 Responses taken from ChatGPT: post like seem to work but the comment like doesnt. 
+Responses taken from ChatGPT: check that the front end is talking to the apis and remove/edit duplications
 
 """
 from django.shortcuts import render, get_object_or_404, redirect
@@ -13,7 +14,7 @@ from django.contrib import messages
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from django.http import JsonResponse
-from .models import Author, Post, Entry, Comment, Like, Following
+from .models import Author, Post, Comment, Like, Following
 from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer, CommentsSerializer, LikesSerializer
 from .visibility_utils import get_visible_entries
 
@@ -119,34 +120,6 @@ def stream_view(request):
 
 
 @login_required
-def entry_delete_view(request, author_id, post_id):
-    """Delete a post (soft delete for author, hard delete for admin)."""
-    post = get_object_or_404(Post, pk=post_id, author_id=author_id)
-
-    if request.method != "POST":
-        messages.error(request, "Invalid delete request.")
-        return redirect("entry-detail", author_id=author_id, post_id=post_id)
-
-    if request.user.is_superuser:
-        post.delete()
-        messages.success(request, "Post permanently deleted by admin.")
-        return redirect("stream")
-
-    if hasattr(post.author, "user") and post.author.user == request.user:
-        post.visibility = "DELETED"
-        post.save(update_fields=["visibility"])
-        messages.success(request, "Post deleted successfully.")
-    else:
-        messages.error(request, "You can only delete your own posts.")
-
-    return redirect("stream")
-
-
-
-
-
-
-@login_required
 def profile_view(request, author_id):
     """Render author profile page"""
     author = get_object_or_404(Author, pk=author_id)
@@ -190,20 +163,12 @@ def profile_view(request, author_id):
 
 @login_required
 def profile_edit_view(request):
-    """Edit user profile"""
+    """Render profile edit form (actual update handled by API)"""
     if not hasattr(request.user, 'author'):
         messages.error(request, 'You need to create an author profile first')
         return redirect('home')
     
     author = request.user.author
-    
-    if request.method == 'POST':
-        author.author_name = request.POST.get('display_name', author.author_name)
-        author.github = request.POST.get('github', '')
-        author.profile_image = request.POST.get('profile_image', '')
-        author.save()
-        messages.success(request, 'Profile updated successfully')
-        return redirect('profile', author_id=author.id)
     
     return render(request, 'profile_edit.html', {
         'author': author
@@ -212,54 +177,21 @@ def profile_edit_view(request):
 
 @login_required
 def entry_create_view(request):
-    """Create a new entry/post"""
+    """Render the create entry/post form (actual creation handled by API)"""
     if not hasattr(request.user, 'author'):
         messages.error(request, 'You need to create an author profile first')
         return redirect('home')
-    
-    if request.method == 'POST':
-        author = request.user.author
-        title = request.POST.get('title')
-        content = request.POST.get('content')
-        content_type = request.POST.get('content_type', 'text/plain')
-        visibility = request.POST.get('visibility', 'PUBLIC')
-        image = request.FILES.get('image')
-        
-        post = Post.objects.create(
-            author=author,
-            title=title,
-            content=content,
-            content_type=content_type,
-            visibility=visibility,
-            image=image
-        )
-        
-        messages.success(request, 'Post created successfully')
-        return redirect('entry-detail', author_id=author.id, post_id=post.id)
     
     return render(request, 'entry_create.html')
 
 
 @login_required
 def entry_edit_view(request, author_id, post_id):
-    """Edit an existing entry/post"""
+    """Render the edit entry/post form (actual update/delete handled by API)"""
     post = get_object_or_404(Post, pk=post_id, author_id=author_id)
     
     if hasattr(post.author, 'user') and post.author.user != request.user:
         messages.error(request, 'You can only edit your own posts')
-        return redirect('entry-detail', author_id=author_id, post_id=post_id)
-    
-    if request.method == 'POST':
-        post.title = request.POST.get('title', post.title)
-        post.content = request.POST.get('content', post.content)
-        post.content_type = request.POST.get('content_type', post.content_type)
-        post.visibility = request.POST.get('visibility', post.visibility)
-        
-        if request.FILES.get('image'):
-            post.image = request.FILES.get('image')
-        
-        post.save()
-        messages.success(request, 'Post updated successfully')
         return redirect('entry-detail', author_id=author_id, post_id=post_id)
     
     return render(request, 'entry_edit.html', {
@@ -314,27 +246,8 @@ def followReqs(request):
     })
 
 @login_required
-@require_POST
 def add_comment_view(request, author_id, post_id):
-    """Handle comment submission from the frontend"""
-    if not hasattr(request.user, 'author'):
-        messages.error(request, 'You need to create an author profile first')
-        return redirect('entry-detail', author_id=author_id, post_id=post_id)
-    
-    post = get_object_or_404(Post, pk=post_id)
-    commenter = request.user.author
-    
-    comment_text = request.POST.get('comment')
-    
-    if comment_text and commenter:
-        Comment.objects.create(
-            author=commenter,
-            post=post,
-            comment=comment_text,
-            content_type='text/plain'
-        )
-        messages.success(request, 'Comment added successfully')
-    
+    """Fallback redirect for comment submission (actual creation handled by API)"""
     return redirect('entry-detail', author_id=author_id, post_id=post_id)
 
 
@@ -451,12 +364,19 @@ class PostListCreateView(generics.ListCreateAPIView):
         serializer.save(author=author)
 
 
-class PostDetailView(generics.RetrieveDestroyAPIView):
+class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = PostSerializer
 
     def get_queryset(self):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         return Post.objects.filter(author=author)
+    
+    def perform_destroy(self, instance):
+        if self.request.user.is_superuser:
+            instance.delete()
+        else:
+            instance.visibility = 'DELETED'
+            instance.save(update_fields=['visibility'])
         
 
 class VisibleEntriesView(generics.ListAPIView):

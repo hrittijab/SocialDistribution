@@ -21,14 +21,6 @@ urlpatterns = [
     path('authors/<uuid:author_id>/posts/<uuid:post_id>/edit/', views.entry_edit_view, name='entry-edit'),
     path('authors/<uuid:author_id>/posts/<uuid:post_id>/comment/', views.add_comment_view, name='add-comment'),
 
-    # Delete Post (your feature)
-    path(
-        "authors/<uuid:author_id>/entries/<uuid:post_id>/delete/",
-        views.entry_delete_view,
-        name="entry-delete",
-    ),
-
-
     # ========== Follow Request / Following ==========
     
 
@@ -57,13 +49,10 @@ urlpatterns = [
     path('api/likes/', views.like_post_api, name='like-post-api'),
 
     # Following API
-        path("follow/requests/", views.followReqs, name="followReqs"),
-      path("api/follow/", views.follow_author_api, name="follow-author-api"),
-
-    # actions for the buttons in your JS:
-    # Follow request actions
+    path("follow/requests/", views.followReqs, name="followReqs"),
+    path("api/follow/", views.follow_author_api, name="follow-author-api"),
     path("follow-requests/<int:pk>/accept/", views.accept_follow_request, name="accept-follow"),
     path("follow-requests/<int:pk>/reject/", views.reject_follow_request, name="reject-follow"),
-path("follow-requests/<int:pk>/unfollow/", views.unfollow, name="unfollow-follow"),
+    path("follow-requests/<int:pk>/unfollow/", views.unfollow, name="unfollow-follow"),
     
 ]
