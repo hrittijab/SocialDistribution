@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Author, Post, Following
+from .models import Author, Post, Following, Entry
 
 class AuthorSerializer(serializers.ModelSerializer):
     author_url = serializers.SerializerMethodField()
@@ -76,3 +76,14 @@ class FollowingSerializer(serializers.ModelSerializer):
     
     def get_post_url(self, obj):
         return obj.get_url()
+    
+class EntrySerializer(serializers.ModelSerializer):
+    entry_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Entry
+        fields = ['id', 'author', 'title', 'content', 'visibility', 'published', 'entry_url']
+
+    def get_entry_url(self, obj):
+        return f"{obj.author.node_url}/authors/{obj.author.id}/entries/{obj.id}"
+

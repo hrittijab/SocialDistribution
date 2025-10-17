@@ -1,3 +1,4 @@
+
 from django.db import models
 import uuid
 from datetime import datetime
@@ -53,3 +54,27 @@ class Following(models.Model):
         
     def __str__(self):
         return f"Follower: {self.follower}, Followee: {self.followee}"
+    
+class Entry(models.Model):
+    PUBLIC = "PUBLIC"
+    FRIENDS = "FRIENDS"
+    UNLISTED = "UNLISTED"
+    DELETED = "DELETED"
+
+    VISIBILITY_CHOICES = [
+        (PUBLIC, "Public"),
+        (FRIENDS, "Friends"),
+        (UNLISTED, "Unlisted"),
+        (DELETED, "Deleted"),
+    ]
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    author = models.ForeignKey("Author", on_delete=models.CASCADE, related_name="entries")
+    title = models.CharField(max_length=200)
+    content = models.TextField()
+    visibility = models.CharField(max_length=10, choices=VISIBILITY_CHOICES, default=PUBLIC)
+    published = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.title} ({self.visibility})"
+
+

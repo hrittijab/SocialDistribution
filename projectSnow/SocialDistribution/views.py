@@ -1,9 +1,11 @@
 from django.shortcuts import render, get_object_or_404
-from rest_framework import generics
+from rest_framework import generics, permissions
 from rest_framework.decorators import api_view
-from .models import Author, Post, Following
-from .serializers import AuthorSerializer, PostSerializer, FollowingSerializer
+from .models import Author, Post, Following, Entry
+from .serializers import AuthorSerializer, PostSerializer, FollowingSerializer, EntrySerializer
 from rest_framework.permissions import IsAuthenticated
+from .visibility_utils import get_visible_entries
+
 
 # Create your views here.
 
@@ -21,6 +23,11 @@ def login(request):
 
 def signup(request):
     return render(request, "signup.html")
+
+# Following views and Django rest framework API views
+def followReqs(request):
+    return render(request, "follow_requests.html")
+
 
 class AuthorListView(generics.ListCreateAPIView):
     queryset = Author.objects.all()
@@ -50,9 +57,14 @@ class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         return Post.objects.filter(author=author)
     
-# Following views and Django rest framework API views
-def followReqs(request):
-    return render(request, "follow_requests.html")
+class VisibleEntriesView(generics.ListAPIView):
+    serializer_class = EntrySerializer
+    permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        viewer = self.request.user if self.request.user.is_authenticated else None
+        return get_visible_entries(viewer, author)
 
 
 @api_view(['POST'])
