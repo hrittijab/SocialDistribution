@@ -29,7 +29,7 @@
                     <label class="form-label" for="content_type">Content Type</label>
                     <select id="content_type" name="content_type" class="form-input">
                         <option value="text/plain" {% if post.content_type == "text/plain" %}selected{% endif %}>Plain Text</option>
-                        <option value="text/markdown" {% if post.content_type == "text/markdown" %}selected{% endif %}>Markdown</option>
+                        <option value="text/markdown" {% if post.content_type == "text/markdown" %}selected{% endif %}>CommonMark</option>
                         <option value="text/html" {% if post.content_type == "text/html" %}selected{% endif %}>HTML</option>
                     </select>
                 </div>

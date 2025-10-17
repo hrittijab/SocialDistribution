@@ -1,99 +1,59 @@
-{% extends "base.html" %}
-
-{% block title %}Welcome - Social Distribution{% endblock %}
-
-{% block content %}
-<!-- Hero Section -->
-<div class="card">
-    <div class="card-body" style="text-align: center; padding: 4rem 2rem;">
-        <h1 style="font-size: 3rem; font-weight: 700; margin-bottom: 1rem; color: var(--primary-blue);">Social Distribution</h1>
-        <p style="font-size: 1.5rem; color: var(--text-muted); margin-bottom: 2rem;">A distributed social network for the modern web</p>
-        <div style="display: flex; gap: 1rem; justify-content: center;">
-            <a href="{% url 'login' %}" class="btn btn-primary">Sign In</a>
-            <a href="{% url 'signup' %}" class="btn btn-secondary">Sign Up</a>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome - Social Distribution</title>
+    <style>
+        :root {
+            --primary-blue: #2563eb;
+            --light-blue: #dbeafe;
+            --success-green: #10b981;
+            --light-green: #d1fae5;
+            --danger-red: #ef4444;
+            --light-red: #fee2e2;
+            --warning-orange: #f59e0b;
+            --light-orange: #fef3c7;
+            --neutral-gray: #6b7280;
+            --light-gray: #f3f4f6;
+            --border-gray: #e5e7eb;
+            --white: #ffffff;
+            --text-dark: #111827;
+            --text-muted: #6b7280;
+            --shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #f9fafb;
+            color: var(--text-dark);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+    <div style="display: flex; max-width: 1200px; width: 90%; background: var(--white); border-radius: 16px; box-shadow: var(--shadow-lg); overflow: hidden;">
+        
+        <div style="flex: 1; padding: 5rem 4rem; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2rem;">
+            <a href="{% url 'login' %}" style="display: block; width: 100%; max-width: 320px; padding: 1.25rem 2.5rem; background: var(--primary-blue); color: var(--white); text-decoration: none; border-radius: 8px; text-align: center; font-weight: 600; font-size: 1.2rem; box-shadow: var(--shadow); transition: all 0.2s;" onmouseover="this.style.background='#1d4ed8'" onmouseout="this.style.background='var(--primary-blue)'">Sign in</a>
+            
+            <a href="{% url 'signup' %}" style="display: block; width: 100%; max-width: 320px; padding: 1.25rem 2.5rem; background: var(--white); color: var(--text-dark); text-decoration: none; border-radius: 8px; text-align: center; font-weight: 600; font-size: 1.2rem; box-shadow: var(--shadow); border: 1px solid var(--border-gray); transition: all 0.2s;" onmouseover="this.style.background='var(--light-gray)'" onmouseout="this.style.background='var(--white)'">Sign up</a>
         </div>
-    </div>
-</div>
-
-<!-- Stats Section -->
-<div class="stats-grid">
-    <div class="stat-card">
-        <div class="stat-number">150</div>
-        <div class="stat-label">Active Authors</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-number">2.3K</div>
-        <div class="stat-label">Posts Shared</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-number">15</div>
-        <div class="stat-label">Connected Nodes</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-number">89%</div>
-        <div class="stat-label">Uptime</div>
-    </div>
-</div>
-
-<!-- Features Section -->
-<div class="grid grid-3">
-    <div class="card">
-        <div class="card-header">
-            <h3 class="card-title">Distributed Network</h3>
+        
+        <div style="flex: 2; background: var(--primary-blue); display: flex; align-items: flex-end; padding: 5rem 4rem; position: relative;">
+            <div style="color: var(--white); font-size: 4rem; font-weight: 700; line-height: 1.1;">Social Distribution.</div>
         </div>
-        <div class="card-body">
-            <p>Connect with authors across multiple nodes in a decentralized social network that puts you in control of your data.</p>
-        </div>
+        
     </div>
-    
-    <div class="card">
-        <div class="card-header">
-            <h3 class="card-title">Privacy Focused</h3>
-        </div>
-        <div class="card-body">
-            <p>Choose who sees your content with granular privacy controls - public, unlisted, or friends-only posts.</p>
-        </div>
-    </div>
-    
-    <div class="card">
-        <div class="card-header">
-            <h3 class="card-title">Open Source</h3>
-        </div>
-        <div class="card-body">
-            <p>Built on open standards and protocols. No vendor lock-in, no hidden algorithms, just transparent social networking.</p>
-        </div>
-    </div>
-</div>
-
-<!-- Recent Activity -->
-<div class="card">
-    <div class="card-header">
-        <h3 class="card-title">Recent Activity</h3>
-    </div>
-    <div class="card-body">
-        <div class="timeline">
-            <div class="timeline-item">
-                <div class="timeline-dot"></div>
-                <div class="timeline-content">
-                    <strong>New node connected:</strong> Node Beta joined the network
-                    <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.25rem;">2 hours ago</div>
-                </div>
-            </div>
-            <div class="timeline-item">
-                <div class="timeline-dot"></div>
-                <div class="timeline-content">
-                    <strong>Popular post:</strong> "The Future of Distributed Social Media" by @alice
-                    <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.25rem;">4 hours ago</div>
-                </div>
-            </div>
-            <div class="timeline-item">
-                <div class="timeline-dot"></div>
-                <div class="timeline-content">
-                    <strong>System update:</strong> Enhanced privacy controls deployed
-                    <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.25rem;">1 day ago</div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-{% endblock %}
+</body>
+</html>

@@ -1,9 +1,248 @@
-from django.shortcuts import render, get_object_or_404
-from rest_framework import generics, permissions
-from .models import Author, Entry
-from .serializers import AuthorSerializer, PostSerializer, EntrySerializer
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth import login, authenticate, logout
+from django.contrib.auth.models import User
+from django.views.decorators.http import require_POST
+from django.contrib import messages
+from rest_framework import generics, permissions, status
+from rest_framework.response import Response
+from .models import Author, Post, Entry, Comment, Like
+from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer
 from .visibility_utils import get_visible_entries
 
+
+# ========== Authentication Views ==========
+
+def login_view(request):
+    """Handle user login"""
+    if request.method == 'POST':
+        username = request.POST.get('username')
+        password = request.POST.get('password')
+        user = authenticate(request, username=username, password=password)
+        
+        if user is not None:
+            login(request, user)
+            return redirect('stream')
+        else:
+            messages.error(request, 'Invalid username or password')
+    
+    return render(request, 'login.html')
+
+
+def signup_view(request):
+    """Handle user registration"""
+    if request.method == 'POST':
+        username = request.POST.get('username')
+        email = request.POST.get('email')
+        password = request.POST.get('password')
+        display_name = request.POST.get('display_name', username)
+        
+        if User.objects.filter(username=username).exists():
+            messages.error(request, 'Username already exists')
+        elif User.objects.filter(email=email).exists():
+            messages.error(request, 'Email already exists')
+        else:
+            user = User.objects.create_user(username=username, email=email, password=password)
+            # Create associated Author
+            Author.objects.create(
+                author_name=display_name,
+                user=user
+            )
+            login(request, user)
+            return redirect('stream')
+    
+    return render(request, 'signup.html')
+
+
+def logout_view(request):
+    """Handle user logout"""
+    logout(request)
+    return redirect('home')
+
+
+# ========== Frontend/Template Views ==========
+
+def home_view(request):
+    """Render the home page"""
+    if request.user.is_authenticated:
+        return redirect('stream')
+    
+    # Get real stats from database
+    context = {
+        'author_count': Author.objects.count(),
+        'post_count': Post.objects.count(),
+        'comment_count': Comment.objects.count(),
+        'like_count': Like.objects.count(),
+        'recent_posts': Post.objects.all().order_by('-published')[:5]
+    }
+    
+    return render(request, 'home.html', context)
+
+
+@login_required
+def stream_view(request):
+    """Render the stream/feed page with all posts"""
+    posts = Post.objects.all().order_by('-published')
+    
+    # Add counts to each post
+    for post in posts:
+        post.comments_count = post.comments.count()
+        post.likes_count = post.likes.count()
+    
+    return render(request, 'stream.html', {
+        'posts': posts
+    })
+
+
+@login_required
+def profile_view(request, author_id):
+    """Render author profile page"""
+    author = get_object_or_404(Author, pk=author_id)
+    posts = Post.objects.filter(author=author).order_by('-published')
+    
+    # Add counts to each post
+    for post in posts:
+        post.comments_count = post.comments.count()
+        post.likes_count = post.likes.count()
+    
+    return render(request, 'profile.html', {
+        'profile_author': author,
+        'posts': posts
+    })
+
+
+@login_required
+def profile_edit_view(request):
+    """Edit user profile"""
+    if not hasattr(request.user, 'author'):
+        messages.error(request, 'You need to create an author profile first')
+        return redirect('home')
+    
+    author = request.user.author
+    
+    if request.method == 'POST':
+        author.author_name = request.POST.get('display_name', author.author_name)
+        author.github = request.POST.get('github', '')
+        author.profile_image = request.POST.get('profile_image', '')
+        author.save()
+        messages.success(request, 'Profile updated successfully')
+        return redirect('profile', author_id=author.id)
+    
+    return render(request, 'profile_edit.html', {
+        'author': author
+    })
+
+
+@login_required
+def entry_create_view(request):
+    """Create a new entry/post"""
+    if not hasattr(request.user, 'author'):
+        messages.error(request, 'You need to create an author profile first')
+        return redirect('home')
+    
+    if request.method == 'POST':
+        author = request.user.author
+        title = request.POST.get('title')
+        content = request.POST.get('content')
+        content_type = request.POST.get('content_type', 'text/plain')
+        visibility = request.POST.get('visibility', 'PUBLIC')
+        image = request.FILES.get('image')
+        
+        post = Post.objects.create(
+            author=author,
+            title=title,
+            content=content,
+            content_type=content_type,
+            visibility=visibility,
+            image=image
+        )
+        
+        messages.success(request, 'Post created successfully')
+        return redirect('entry-detail', author_id=author.id, post_id=post.id)
+    
+    return render(request, 'entry_create.html')
+
+
+@login_required
+def entry_edit_view(request, author_id, post_id):
+    """Edit an existing entry/post"""
+    post = get_object_or_404(Post, pk=post_id, author_id=author_id)
+    
+    # Only allow the author to edit their own post
+    if hasattr(post.author, 'user') and post.author.user != request.user:
+        messages.error(request, 'You can only edit your own posts')
+        return redirect('entry-detail', author_id=author_id, post_id=post_id)
+    
+    if request.method == 'POST':
+        post.title = request.POST.get('title', post.title)
+        post.content = request.POST.get('content', post.content)
+        post.content_type = request.POST.get('content_type', post.content_type)
+        post.visibility = request.POST.get('visibility', post.visibility)
+        
+        if request.FILES.get('image'):
+            post.image = request.FILES.get('image')
+        
+        post.save()
+        messages.success(request, 'Post updated successfully')
+        return redirect('entry-detail', author_id=author_id, post_id=post_id)
+    
+    return render(request, 'entry_edit.html', {
+        'post': post
+    })
+
+
+def entry_detail_view(request, author_id, post_id):
+    """Render the entry detail page with comments"""
+    author = get_object_or_404(Author, pk=author_id)
+    post = get_object_or_404(Post, pk=post_id, author=author)
+    comments = post.comments.all().order_by('-published')
+    
+    # Add counts
+    post.comments_count = post.comments.count()
+    post.likes_count = post.likes.count()
+    
+    return render(request, 'entry_detail.html', {
+        'post': post,
+        'author': author,
+        'comments': comments,
+    })
+
+
+@login_required
+@require_POST
+def add_comment_view(request, author_id, post_id):
+    """Handle comment submission from the frontend"""
+    if not hasattr(request.user, 'author'):
+        messages.error(request, 'You need to create an author profile first')
+        return redirect('entry-detail', author_id=author_id, post_id=post_id)
+    
+    post = get_object_or_404(Post, pk=post_id)
+    commenter = request.user.author
+    
+    comment_text = request.POST.get('comment')
+    
+    if comment_text and commenter:
+        Comment.objects.create(
+            author=commenter,
+            post=post,
+            comment=comment_text,
+            content_type='text/plain'
+        )
+        messages.success(request, 'Comment added successfully')
+    
+    return redirect('entry-detail', author_id=author_id, post_id=post_id)
+
+
+@login_required
+def authors_list_view(request):
+    """List all authors"""
+    authors = Author.objects.all()
+    return render(request, 'authors_list.html', {
+        'authors': authors
+    })
+
+
+# ========== API Views ==========
 
 class AuthorListView(generics.ListCreateAPIView):
     queryset = Author.objects.all()
@@ -26,13 +265,15 @@ class PostListCreateView(generics.ListCreateAPIView):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         serializer.save(author=author)
 
+
 class PostDetailView(generics.RetrieveDestroyAPIView):
     serializer_class = PostSerializer
 
     def get_queryset(self):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         return Post.objects.filter(author=author)
-        
+
+
 class VisibleEntriesView(generics.ListAPIView):
     serializer_class = EntrySerializer
     permission_classes = [permissions.AllowAny]
@@ -41,3 +282,56 @@ class VisibleEntriesView(generics.ListAPIView):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         viewer = self.request.user if self.request.user.is_authenticated else None
         return get_visible_entries(viewer, author)
+
+
+# Comment API Views
+class CommentListView(generics.ListAPIView):
+    """Get comments on a specific post"""
+    serializer_class = CommentSerializer
+
+    def get_queryset(self):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        post = get_object_or_404(Post, pk=self.kwargs['post_id'], author=author)
+        return Comment.objects.filter(post=post).order_by('-published')
+
+
+class CommentCreateView(generics.CreateAPIView):
+    """Create a comment on a post"""
+    serializer_class = CommentSerializer
+
+    def perform_create(self, serializer):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        post = get_object_or_404(Post, pk=self.kwargs['post_id'])
+        serializer.save(author=author, post=post)
+
+
+# Like API Views  
+class PostLikesView(generics.ListAPIView):
+    """Get all likes on a post"""
+    serializer_class = LikeSerializer
+
+    def get_queryset(self):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        post = get_object_or_404(Post, pk=self.kwargs['post_id'], author=author)
+        return Like.objects.filter(post=post).order_by('-published')
+
+
+class LikeCreateView(generics.CreateAPIView):
+    """Create a like on a post or comment"""
+    serializer_class = LikeSerializer
+    
+    def perform_create(self, serializer):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        
+        # Determine if liking a post or comment
+        post_id = self.request.data.get('post_id')
+        comment_id = self.request.data.get('comment_id')
+        
+        if post_id:
+            post = get_object_or_404(Post, pk=post_id)
+            serializer.save(author=author, post=post)
+        elif comment_id:
+            comment = get_object_or_404(Comment, pk=comment_id)
+            serializer.save(author=author, comment=comment)
+        else:
+            raise ValueError("Must specify either post_id or comment_id")
