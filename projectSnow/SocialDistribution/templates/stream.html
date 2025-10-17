@@ -3,15 +3,16 @@
 {% block title %}Stream - Social Distribution{% endblock %}
 
 {% block content %}
-<div class="card">
-    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
-        <div>
-            <h2 class="card-title">Your Stream</h2>
-            <p style="color: var(--text-muted); margin-top: 0.5rem;">Latest posts from all authors</p>
-        </div>
-        <a href="{% url 'entry-create' %}" class="btn btn-primary">Create New Post</a>
-    </div>
+<!-- Filter Buttons -->
+<!-- Filter Buttons -->
+<div style="display: flex; gap: 1rem; justify-content: center; margin: 1rem 0;">
+    <a href="{% url 'stream' %}?filter=all" class="btn {% if current_filter == 'all' %}btn-primary{% else %}btn-secondary{% endif %}">All</a>
+    <a href="{% url 'stream' %}?filter=public" class="btn {% if current_filter == 'public' %}btn-primary{% else %}btn-secondary{% endif %}">Public Only</a>
+    <a href="{% url 'stream' %}?filter=friends" class="btn {% if current_filter == 'friends' %}btn-primary{% else %}btn-secondary{% endif %}">Friends Only</a>
+    <a href="{% url 'stream' %}?filter=images" class="btn {% if current_filter == 'images' %}btn-primary{% else %}btn-secondary{% endif %}">Image Posts</a>
 </div>
+
+
 
 <div class="grid">
     {% if posts %}
@@ -32,7 +33,19 @@
                         <div style="color: var(--text-muted); font-size: 0.875rem;">{{ post.published|timesince }} ago</div>
                     </div>
                 </div>
-                <span class="status-tag status-{{ post.visibility|lower }}">{{ post.visibility }}</span>
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+    <span class="status-tag status-{{ post.visibility|lower }}">{{ post.visibility }}</span>
+
+            {% if user.is_authenticated and user.author and user.author == post.author %}
+                <a href="{% url 'entry-edit' post.author.id post.id %}" 
+                style="background: var(--primary-blue); color: white; border: none;
+                        padding: 0.4rem 0.8rem; border-radius: 6px; cursor: pointer;
+                        font-weight: 500; text-decoration: none; font-size: 0.9rem;">
+                Edit
+                </a>
+            {% endif %}
+        </div>
+
             </div>
             
             <!-- Main Content Area -->

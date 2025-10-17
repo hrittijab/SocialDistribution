@@ -82,24 +82,68 @@ def home_view(request):
 
 @login_required
 def stream_view(request):
-    """Render the stream/feed page with all posts"""
-    posts = Post.objects.all().order_by('-published')
-    
-    # Add counts to each post
+    """Render the stream/feed page with filtering options."""
+    viewer = request.user.author
+    filter_type = request.GET.get("filter", "all")
+
+    if request.user.is_superuser:
+        # Admin sees everything
+        posts = Post.objects.all()
+    else:
+        # Normal users: hide deleted posts
+        my_posts = Post.objects.filter(author=viewer).exclude(visibility="DELETED")
+        public_posts = Post.objects.filter(visibility="PUBLIC").exclude(author=viewer).exclude(visibility="DELETED")
+        posts = (my_posts | public_posts).distinct()
+
+    # Apply optional filters
+    if filter_type == "public":
+        posts = posts.filter(visibility="PUBLIC")
+    elif filter_type == "friends":
+        posts = posts.filter(visibility="FRIENDS")
+    elif filter_type == "images":
+        posts = posts.filter(image__isnull=False).exclude(image="")
+
+    posts = posts.order_by("-published")
+
+    # Add counts for your template
     for post in posts:
         post.comments_count = post.comments.count()
         post.likes_count = post.likes.count()
-    
-    return render(request, 'stream.html', {
-        'posts': posts
+
+    return render(request, "stream.html", {
+        "posts": posts,
+        "current_filter": filter_type
     })
+
+
+@login_required
+def entry_delete_view(request, author_id, post_id):
+    """Soft delete a post by marking visibility = DELETED."""
+    post = get_object_or_404(Post, pk=post_id, author_id=author_id)
+
+    # Only author can delete their own post
+    if hasattr(post.author, "user") and post.author.user != request.user:
+        messages.error(request, "You can only delete your own posts.")
+        return redirect("entry-detail", author_id=author_id, post_id=post_id)
+
+    # Actually mark as deleted
+    post.visibility = "DELETED"  # ✅ uppercase string matches your choices
+    post.save(update_fields=["visibility"])
+
+    messages.success(request, "Post deleted successfully.")
+    return redirect("stream")
+
 
 
 @login_required
 def profile_view(request, author_id):
     """Render author profile page"""
     author = get_object_or_404(Author, pk=author_id)
-    posts = Post.objects.filter(author=author).order_by('-published')
+    if request.user.is_superuser:
+        posts = Post.objects.filter(author=author).order_by('-published')
+    else:
+        posts = Post.objects.filter(author=author).exclude(visibility="DELETED").order_by('-published')
+    
     
     for post in posts:
         post.comments_count = post.comments.count()
@@ -217,6 +261,9 @@ def entry_detail_view(request, author_id, post_id):
     """Render the entry detail page with comments"""
     author = get_object_or_404(Author, pk=author_id)
     post = get_object_or_404(Post, pk=post_id, author=author)
+    if post.visibility == "DELETED" and not request.user.is_superuser:
+        messages.error(request, "This post is no longer available.")
+        return redirect("stream")
     comments = post.comments.all().order_by('-published')
     
     # Add counts

@@ -29,11 +29,13 @@ class Post(models.Model):
     PUBLIC = "PUBLIC"
     FRIENDS = "FRIENDS"
     UNLISTED = "UNLISTED"
+    DELETED = "DELETED" 
 
     VISIBILITY_CHOICES = [
         (PUBLIC, "Public"),
         (FRIENDS, "Friends"),
         (UNLISTED, "Unlisted"),
+        (DELETED, "Deleted"), 
     ]
     
     # Content type choices as per CMPUT 404 spec
@@ -97,11 +99,14 @@ class Entry(models.Model):
     PUBLIC = "PUBLIC"
     FRIENDS = "FRIENDS"
     UNLISTED = "UNLISTED"
+    DELETED = "DELETED"
+
 
     VISIBILITY_CHOICES = [
         (PUBLIC, "Public"),
         (FRIENDS, "Friends"),
         (UNLISTED, "Unlisted"),
+        (DELETED, "Deleted"),
     ]
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     author = models.ForeignKey("Author", on_delete=models.CASCADE, related_name="entries")
