@@ -14,20 +14,20 @@
 <!-- Stats -->
 <div class="stats-grid">
     <div class="stat-card">
-        <div class="stat-number">0</div>
+        <div class="stat-number">{{ pending_count }}</div>
         <div class="stat-label">Pending</div>
     </div>
     <div class="stat-card">
-        <div class="stat-number">0</div>
+        <div class="stat-number">{{ accepted_count }}</div>
         <div class="stat-label">Accepted</div>
     </div>
     <div class="stat-card">
-        <div class="stat-number">0</div>
+        <div class="stat-number">{{ rejected_count }}</div>
         <div class="stat-label">Rejected</div>
     </div>
     <div class="stat-card">
-        <div class="stat-number">0</div>
-        <div class="stat-label">This Week</div>
+        <div class="stat-number">{{ follow_requests|length }}</div>
+        <div class="stat-label">Total</div>
     </div>
 </div>
 
@@ -56,7 +56,7 @@
 
                 <div>
                     <h3 style="margin-bottom: 0.25rem;">{{ req.follower.author_name }}</h3>
-                    <p style="color: var(--text-muted); margin: 0;">@{{ req.follower.username }} • {{ req.created_at|timesince }} ago</p>
+                    <p style="color: var(--text-muted); margin: 0;">{{ req.created_at|timesince }} ago</p>
                 </div>
             </div>
 
@@ -68,7 +68,7 @@
 
         <div class="card-body">
             <p style="margin-bottom: 1rem; color: var(--text-muted);">
-                {{ req.follower.bio|default:"No bio available." }}
+                {% if req.follower.github %}GitHub: {{ req.follower.github }}{% else %}No additional info available.{% endif %}
             </p>
 
             <div style="display: flex; gap: 1rem;">
@@ -80,7 +80,7 @@
                 {% elif req.status == "rejected" %}
                     <button class="btn btn-primary" onclick="acceptRequest('{{ req.id }}')">Accept Now</button>
                 {% endif %}
-                <a href="{% url 'authors' req.follower.id %}" class="btn btn-secondary">View Profile</a>
+                <a href="{% url 'profile' req.follower.id %}" class="btn btn-secondary">View Profile</a>
             </div>
         </div>
     </div>
@@ -93,57 +93,78 @@
 async function acceptRequest(followID) {
     if (!confirm(`Accept this follow request?`)) return;
 
-    const response = await fetch(`/follow-requests/${followID}/accept/`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': '{{ csrf_token }}'
-        }
-    });
+    try {
+        const response = await fetch(`/follow-requests/${followID}/accept/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        });
 
-    if (response.ok) {
-        alert("Follow request accepted!");
-        location.reload();
-    } else {
-        alert("Error accepting follow request.");
+        const data = await response.json();
+        
+        if (response.ok) {
+            alert("Follow request accepted!");
+            location.reload();
+        } else {
+            alert(`Error: ${data.error || 'Failed to accept follow request'}`);
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        alert("Network error accepting follow request.");
     }
 }
 
 async function rejectRequest(followID) {
     if (!confirm(`Reject this follow request?`)) return;
 
-    const response = await fetch(`/follow-requests/${followID}/reject/`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': '{{ csrf_token }}'
-        }
-    });
+    try {
+        const response = await fetch(`/follow-requests/${followID}/reject/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        });
 
-    if (response.ok) {
-        alert("Follow request rejected!");
-        location.reload();
-    } else {
-        alert("Error rejecting follow request.");
+        const data = await response.json();
+        
+        if (response.ok) {
+            alert("Follow request rejected!");
+            location.reload();
+        } else {
+            alert(`Error: ${data.error || 'Failed to reject follow request'}`);
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        alert("Network error rejecting follow request.");
     }
 }
 
 async function unfollow(followID) {
     if (!confirm(`Unfollow this user?`)) return;
 
-    const response = await fetch(`/follow-requests/${followID}/unfollow/`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': '{{ csrf_token }}'
-        }
-    });
+    try {
+        const response = await fetch(`/follow-requests/${followID}/unfollow/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        });
 
-    if (response.ok) {
-        alert("Unfollowed successfully!");
-        location.reload();
-    } else {
-        alert("Error unfollowing.");
+        const data = await response.json();
+        
+        if (response.ok) {
+            alert("Unfollowed successfully!");
+            location.reload();
+        } else {
+            alert(`Error: ${data.error || 'Failed to unfollow'}`);
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        alert("Network error unfollowing.");
     }
 }
 </script>

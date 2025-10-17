@@ -101,14 +101,35 @@ def profile_view(request, author_id):
     author = get_object_or_404(Author, pk=author_id)
     posts = Post.objects.filter(author=author).order_by('-published')
     
-    # Add counts to each post
     for post in posts:
         post.comments_count = post.comments.count()
         post.likes_count = post.likes.count()
     
+    follow_status = None
+    if request.user.is_authenticated and hasattr(request.user, 'author'):
+        following = Following.objects.filter(
+            follower=request.user.author,
+            followee=author
+        ).first()
+        if following:
+            follow_status = following.status
+    
+    followers_count = Following.objects.filter(
+        followee=author,
+        status='accepted'
+    ).count()
+    
+    following_count = Following.objects.filter(
+        follower=author,
+        status='accepted'
+    ).count()
+    
     return render(request, 'profile.html', {
         'profile_author': author,
-        'posts': posts
+        'posts': posts,
+        'follow_status': follow_status,
+        'followers_count': followers_count,
+        'following_count': following_count
     })
 
 
@@ -209,8 +230,26 @@ def entry_detail_view(request, author_id, post_id):
     })
 
 # Following views and Django rest framework API views
+@login_required
 def followReqs(request):
-    return render(request, "follow_requests.html")
+    if not hasattr(request.user, 'author'):
+        messages.error(request, 'You need to create an author profile first')
+        return redirect('home')
+    
+    follow_requests = Following.objects.filter(
+        followee=request.user.author
+    ).select_related('follower').order_by('-created_at')
+    
+    pending_count = follow_requests.filter(status='pending').count()
+    accepted_count = follow_requests.filter(status='accepted').count()
+    rejected_count = follow_requests.filter(status='rejected').count()
+    
+    return render(request, "follow_requests.html", {
+        'follow_requests': follow_requests,
+        'pending_count': pending_count,
+        'accepted_count': accepted_count,
+        'rejected_count': rejected_count,
+    })
 
 @login_required
 @require_POST
@@ -249,24 +288,44 @@ def authors_list_view(request):
 @login_required
 @require_POST
 def accept_follow_request(request, pk):
-    follow_req = get_object_or_404(Following, id=pk)
-    follow_req.status = "accepted"
-    follow_req.friend = Following.objects.filter(
-        follower=follow_req.followee,
-        followee=follow_req.follower,
-        status="accepted"
-    ).exists()
-    follow_req.save()
-    return JsonResponse({"detail": "Follow request accepted"})
+    try:
+        follow_req = get_object_or_404(Following, id=pk)
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({"error": "Author profile required"}, status=400)
+        
+        if follow_req.followee != request.user.author:
+            return JsonResponse({"error": "Permission denied"}, status=403)
+        
+        follow_req.status = "accepted"
+        follow_req.friend = Following.objects.filter(
+            follower=follow_req.followee,
+            followee=follow_req.follower,
+            status="accepted"
+        ).exists()
+        follow_req.save()
+        return JsonResponse({"detail": "Follow request accepted"})
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
 
 # Reject a follow request
 @login_required
 @require_POST
 def reject_follow_request(request, pk):
-    follow_req = get_object_or_404(Following, id=pk)
-    follow_req.status = "rejected"
-    follow_req.save()
-    return JsonResponse({"detail": "Follow request rejected"})
+    try:
+        follow_req = get_object_or_404(Following, id=pk)
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({"error": "Author profile required"}, status=400)
+        
+        if follow_req.followee != request.user.author:
+            return JsonResponse({"error": "Permission denied"}, status=403)
+        
+        follow_req.status = "rejected"
+        follow_req.save()
+        return JsonResponse({"detail": "Follow request rejected"})
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
 
 # Unfollow someone you follow
 @login_required
@@ -404,7 +463,11 @@ def like_post_api(request):
 
 @login_required
 @require_POST
+@login_required
 def follow_author_api(request):
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'message': 'Invalid method'})
+    
     import json
     try:
         data = json.loads(request.body)
@@ -423,13 +486,17 @@ def follow_author_api(request):
                 followee=followee,
                 defaults={'status': 'pending'}
             )
-            return JsonResponse({'success': True, 'action': 'followed'})
+            return JsonResponse({
+                'success': True, 
+                'action': 'followed',
+                'status': following.status
+            })
         elif action == 'unfollow':
             Following.objects.filter(
                 follower=follower,
                 followee=followee
             ).delete()
-            return JsonResponse({'success': True, 'action': 'unfollowed'})
+            return JsonResponse({'success': True, 'action': 'unfollowed', 'status': None})
         
         return JsonResponse({'success': False, 'message': 'Invalid action'})
     except Exception as e:

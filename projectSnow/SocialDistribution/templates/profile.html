@@ -36,7 +36,13 @@
             <a href="{% url 'profile-edit' %}" class="btn btn-primary" style="white-space: nowrap;">Edit Profile</a>
             {% endif %}
             {% if user.is_authenticated and user.author and user.author != profile_author %}
-            <button id="followBtn" class="btn btn-primary" onclick="toggleFollow('{{ profile_author.id }}')" style="white-space: nowrap;">Follow</button>
+                {% if follow_status == 'pending' %}
+                <button id="followBtn" class="btn btn-secondary" onclick="toggleFollow('{{ profile_author.id }}')" style="white-space: nowrap;">Pending</button>
+                {% elif follow_status == 'accepted' %}
+                <button id="followBtn" class="btn btn-secondary" onclick="toggleFollow('{{ profile_author.id }}')" style="white-space: nowrap;">Unfollow</button>
+                {% else %}
+                <button id="followBtn" class="btn btn-primary" onclick="toggleFollow('{{ profile_author.id }}')" style="white-space: nowrap;">Follow</button>
+                {% endif %}
             {% endif %}
         </div>
     </div>
@@ -49,16 +55,16 @@
         <div class="stat-label">Posts</div>
     </div>
     <div class="stat-card">
-        <div class="stat-number">{{ profile_author.comments.count }}</div>
-        <div class="stat-label">Comments</div>
+        <div class="stat-number">{{ followers_count }}</div>
+        <div class="stat-label">Followers</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">{{ following_count }}</div>
+        <div class="stat-label">Following</div>
     </div>
     <div class="stat-card">
         <div class="stat-number">{{ profile_author.likes.count }}</div>
         <div class="stat-label">Likes Given</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-number">0</div>
-        <div class="stat-label">Followers</div>
     </div>
 </div>
 
@@ -210,7 +216,14 @@ function likePost(postId) {
 
 function toggleFollow(authorId) {
     const btn = document.getElementById('followBtn');
-    const isFollowing = btn.textContent === 'Unfollow';
+    const currentText = btn.textContent.trim();
+    
+    let action;
+    if (currentText === 'Follow') {
+        action = 'follow';
+    } else if (currentText === 'Pending' || currentText === 'Unfollow') {
+        action = 'unfollow';
+    }
     
     fetch(`/api/follow/`, {
         method: 'POST',
@@ -220,14 +233,25 @@ function toggleFollow(authorId) {
         },
         body: JSON.stringify({
             author_id: authorId,
-            action: isFollowing ? 'unfollow' : 'follow'
+            action: action
         })
     })
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            btn.textContent = isFollowing ? 'Follow' : 'Unfollow';
-            btn.classList.toggle('btn-secondary');
+            if (data.status === 'pending') {
+                btn.textContent = 'Pending';
+                btn.classList.remove('btn-primary');
+                btn.classList.add('btn-secondary');
+            } else if (data.status === 'accepted') {
+                btn.textContent = 'Unfollow';
+                btn.classList.remove('btn-primary');
+                btn.classList.add('btn-secondary');
+            } else {
+                btn.textContent = 'Follow';
+                btn.classList.remove('btn-secondary');
+                btn.classList.add('btn-primary');
+            }
         } else {
             alert(data.message || 'Failed to update follow status');
         }
