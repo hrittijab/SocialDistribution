@@ -84,12 +84,20 @@
                 <div style="display: flex; align-items: center; gap: 0.5rem;">
                   <strong style="color: var(--text-dark);">{{ comment.author.author_name }}</strong>
                   <span style="color: var(--text-muted); font-size: 0.8rem;">{{ comment.published|timesince }} ago</span>
+                  <span style="color: #6b7280; font-size: 0.8rem;">• {{ comment.likes.count }} like{{ comment.likes.count|pluralize }}</span>
                 </div>
-                {% if user.is_authenticated and user.author and user.author == comment.author %}
-                  <button onclick="deleteComment('{{ comment.id }}')" style="background: var(--danger-red); color: white; border: none; padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem; font-weight: 500;">
-                    Delete
-                  </button>
-                {% endif %}
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                  {% if user.is_authenticated %}
+                    <button onclick="likeComment('{{ comment.id }}')" style="background: var(--primary-blue); color: white; border: none; padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem; font-weight: 500;">
+                      Like
+                    </button>
+                  {% endif %}
+                  {% if user.is_authenticated and user.author and user.author == comment.author %}
+                    <button onclick="deleteComment('{{ comment.id }}')" style="background: var(--danger-red); color: white; border: none; padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem; font-weight: 500;">
+                      Delete
+                    </button>
+                  {% endif %}
+                </div>
               </div>
               <div style="color: var(--text-color);">{{ comment.comment }}</div>
             </div>
@@ -141,6 +149,52 @@ function deleteComment(commentId) {
       alert('Failed to delete comment');
     });
   }
+}
+
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+
+function likeComment(commentId) {
+  console.log('Liking comment:', commentId);
+  
+  const csrftoken = getCookie('csrftoken');
+  
+  fetch(`/api/comments/${commentId}/like/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': csrftoken
+    }
+  })
+  .then(response => {
+    console.log('Response status:', response.status);
+    return response.json();
+  })
+  .then(data => {
+    console.log('Response data:', data);
+    if (data.success) {
+      alert('Comment liked!');
+      location.reload();
+    } else {
+      alert(data.message || 'Failed to like comment');
+    }
+  })
+  .catch(error => {
+    console.error('Error:', error);
+    alert('Failed to like comment: ' + error.message);
+  });
 }
 </script>
 {% endblock %}

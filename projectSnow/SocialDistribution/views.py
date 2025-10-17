@@ -1,3 +1,9 @@
+"""
+Responses taken from ChatGPT: The follow button doesnt work and no follow requests are being sent through even with the follow model already implemented, add the necessary fixes.
+Responses taken from ChatGPT: view all comments doesnt work after the latest pull
+Responses taken from ChatGPT: post like seem to work but the comment like doesnt. 
+
+"""
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import login, authenticate, logout
@@ -8,7 +14,7 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from django.http import JsonResponse
 from .models import Author, Post, Entry, Comment, Like, Following
-from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer
+from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer, CommentsSerializer, LikesSerializer
 from .visibility_utils import get_visible_entries
 
 
@@ -266,7 +272,7 @@ def entry_detail_view(request, author_id, post_id):
     author = get_object_or_404(Author, pk=author_id)
     entry = get_object_or_404(Post, pk=post_id, author=author)
 
-    if entry.visibility == Entry.UNLISTED:
+    if entry.visibility == Post.UNLISTED:
         return render(request, "entry_detail.html", {"post": entry, "author": author})
 
     visible_entries = get_visible_entries(request.user, author)
@@ -274,7 +280,7 @@ def entry_detail_view(request, author_id, post_id):
         messages.error(request, "You don't have permission to view this entry.")
         return redirect("stream")
 
-    comments = entry.comments.all().order_by("-published")
+    comments = entry.comments.all().order_by("-published").prefetch_related('likes')
     entry.comments_count = comments.count()
     entry.likes_count = entry.likes.count()
 
@@ -451,7 +457,7 @@ class PostDetailView(generics.RetrieveDestroyAPIView):
     def get_queryset(self):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         return Post.objects.filter(author=author)
-
+        
 
 class VisibleEntriesView(generics.ListAPIView):
     serializer_class = EntrySerializer
@@ -638,7 +644,84 @@ def delete_comment_api(request, comment_id):
         return JsonResponse({'success': False, 'message': str(e)})
 
 
+@login_required
+@require_POST
+def like_comment_api(request, comment_id):
+    """Like a comment"""
+    try:
+        print(f"Like comment API called - User: {request.user}, Comment ID: {comment_id}")
+        
+        if not hasattr(request.user, 'author'):
+            print("User has no author profile")
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        comment = get_object_or_404(Comment, pk=comment_id)
+        print(f"Comment found: {comment.id}")
+        
+        # Check if already liked
+        existing_like = Like.objects.filter(author=request.user.author, comment=comment).first()
+        if existing_like:
+            print("Already liked this comment")
+            return JsonResponse({'success': False, 'message': 'Already liked this comment'})
+        
+        # Create new like
+        like = Like.objects.create(
+            author=request.user.author,
+            comment=comment
+        )
+        print(f"Like created: {like.id}")
+        
+        return JsonResponse({'success': True, 'like_id': str(like.id), 'message': 'Comment liked successfully'})
+    except Exception as e:
+        print(f"Error liking comment: {e}")
+        import traceback
+        traceback.print_exc()
+        return JsonResponse({'success': False, 'message': str(e)})
 
 
+def comment_likes_api(request, author_id, post_id, comment_fqid):
+    """Get likes for a specific comment - CMPUT 404 spec endpoint"""
+    try:
+        # Decode the comment FQID (URL encoded)
+        import urllib.parse
+        comment_url = urllib.parse.unquote(comment_fqid)
+        
+        # Find the comment by its URL
+        comment = Comment.objects.filter(
+            author__node_url__in=[comment_url.split('/api/authors/')[0] + '/api/'],
+            id__in=[comment_url.split('/commented/')[-1]]
+        ).first()
+        
+        if not comment:
+            return JsonResponse({'error': 'Comment not found'}, status=404)
+        
+        # Get likes for this comment
+        likes = comment.likes.all()[:5]  # Return first 5 likes as per spec
+        
+        likes_data = {
+            "type": "likes",
+            "id": f"{comment.get_url()}/likes",
+            "web": f"{comment.get_web_url()}/likes",
+            "page_number": 1,
+            "size": 50,
+            "count": comment.likes.count(),
+            "src": []
+        }
+        
+        for like in likes:
+            likes_data["src"].append({
+                "type": "like",
+                "author": AuthorSerializer(like.author).data,
+                "published": like.published.isoformat(),
+                "id": like.get_url(),
+                "object": comment.get_url()
+            })
+        
+        return JsonResponse(likes_data)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
 
 
+         
+
+        

@@ -1,3 +1,7 @@
+<!--
+Responses taken from ChatGPT: The follow button doesnt work and no follow requests are being sent through even with the follow model already implemented, add the necessary fixes.
+-->
+
 {% extends "base.html" %}
 
 {% block title %}Follow Requests - Social Distribution{% endblock %}
@@ -85,7 +89,7 @@
         </div>
     </div>
     {% empty %}
-        <p>No follow requests at the moment.</p>
+        <p>No follow requests.</p>
     {% endfor %}
 </div>
 

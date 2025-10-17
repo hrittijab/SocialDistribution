@@ -48,6 +48,8 @@ urlpatterns = [
     path('api/posts/<uuid:post_id>/comments/', views.CommentListView.as_view(), name='post-comments-api'),
     path('api/comments/create/', views.create_comment_api, name='create-comment-api'),
     path('api/comments/<uuid:comment_id>/delete/', views.delete_comment_api, name='delete-comment-api'),
+    path('api/comments/<uuid:comment_id>/like/', views.like_comment_api, name='like-comment-api'),
+    path('api/authors/<uuid:author_id>/entries/<uuid:post_id>/comments/<str:comment_fqid>/likes/', views.comment_likes_api, name='comment-likes-api'),
 
     # Likes
     path('api/authors/<uuid:author_id>/posts/<uuid:post_id>/likes/', views.PostLikesView.as_view(), name='post-likes-api'),
