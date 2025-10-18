@@ -103,7 +103,14 @@ def stream_view(request):
     if filter_type == "public":
         posts = posts.filter(visibility="PUBLIC")
     elif filter_type == "friends":
-        posts = posts.filter(visibility="FRIENDS")
+        # posts = posts.filter(visibility="FRIENDS")
+
+        friends_posts = Post.objects.none()
+        for author in Author.objects.exclude(id=viewer.id):
+            visible_posts = get_visible_entries(request.user, author).filter(visibility=Post.FRIENDS)
+            friends_posts |= visible_posts
+        posts = friends_posts
+        
     elif filter_type == "images":
         posts = posts.filter(image__isnull=False).exclude(image="")
 
