@@ -99,7 +99,7 @@
           {% if comment.likes.count > 0 %}
           <div style="margin-left: 2.75rem; margin-top: 0.5rem;">
             <span style="color: var(--text-muted); font-size: 0.8rem;">
-              ❤️ {{ comment.likes.count }} like{{ comment.likes.count|pluralize }}
+              {{ comment.likes.count }} like{{ comment.likes.count|pluralize }}
             </span>
           </div>
           {% endif %}
