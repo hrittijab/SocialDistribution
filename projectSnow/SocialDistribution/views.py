@@ -235,6 +235,23 @@ def entry_detail_view(request, author_id, post_id):
     })
 
 
+def share_view(request, author_id, post_id):
+    """View for shared posts, accessible without login for p/unlisted posts"""
+    author = get_object_or_404(Author, pk=author_id)
+    entry = get_object_or_404(Post, pk=post_id, author=author)
+    
+    # public or unlisted posts
+    if entry.visibility not in [Post.PUBLIC, Post.UNLISTED]:
+        return render(request, "404.html", status=404)
+    
+    # Show
+    return render(request, "shared.html", {
+        "post": entry,
+        "author": author,
+        "is_shared": True
+    })
+
+
 # Following views and Django rest framework API views
 @login_required
 def followReqs(request):
