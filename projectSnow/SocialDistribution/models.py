@@ -1,11 +1,18 @@
-
 from django.db import models
 from django.contrib.auth.models import User
 import uuid
 from datetime import datetime
 
-# Create your models here.
+'''
+    Author Model:
+    Represents a user profile within the network.
 
+    - Uses UUIDs for globally unique author IDs across nodes.
+    - Optionally links to a Django User for local authentication but supports remote authors too.
+    - Includes node_url to identify the author’s home server.
+    - Stores optional GitHub and profile image URLs for richer user metadata.
+    - Provides both API and web URLs for consistent cross-node identification.
+'''
 class Author(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.OneToOneField(User, on_delete=models.CASCADE, null=True, blank=True, related_name='author')
@@ -23,6 +30,16 @@ class Author(models.Model):
     def __str__(self):
         return self.author_name
 
+'''
+    Post Model:
+    Defines how posts are stored and shared across the network.
+
+    - Uses UUIDs for globally unique post IDs across servers.
+    - Supports multiple content types.
+    - Visibility options enforce privacy rules.
+    - Separatea API and web URLs for programmatic vs. user-facing access.
+    - Orders post by publish date to simplify feed retrieval.
+'''
 
 class Post(models.Model):
     # Visibility choices as per CMPUT 404 spec

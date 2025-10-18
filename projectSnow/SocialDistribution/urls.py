@@ -23,8 +23,10 @@ urlpatterns = [
     path('authors/<uuid:author_id>/posts/<uuid:post_id>/comment/', views.add_comment_view, name='add-comment'),
 
     # ========== Follow Request / Following ==========
-    
-
+    path("follow/requests/", views.followReqs, name="followReqs"),
+    path("follow-requests/<int:pk>/accept/", views.accept_follow_request, name="accept-follow"),
+    path("follow-requests/<int:pk>/reject/", views.reject_follow_request, name="reject-follow"),
+    path("follow-requests/<int:pk>/unfollow/", views.unfollow, name="unfollow-follow"),
     # ========== API URLs ==========
     # Authors
     path('api/authors/', views.AuthorListView.as_view(), name='authors-api'),
@@ -47,14 +49,9 @@ urlpatterns = [
     path('api/authors/<uuid:author_id>/entries/<uuid:post_id>/likes/', views.PostLikesView.as_view(), name='entry-likes-api'),
     
     # Local/custom like endpoints
-    path('api/authors/<uuid:author_id>/liked/create/', views.LikeCreateView.as_view(), name='like-create-api'),
+    path('api/authors/<uuid:author_id>/likes/create/', views.LikeCreateView.as_view(), name='like-create-api'),
     path('api/likes/', views.like_post_api, name='like-post-api'),
 
     # Following API
-    path("follow/requests/", views.followReqs, name="followReqs"),
-    path("api/follow/", views.follow_author_api, name="follow-author-api"),
-    path("follow-requests/<int:pk>/accept/", views.accept_follow_request, name="accept-follow"),
-    path("follow-requests/<int:pk>/reject/", views.reject_follow_request, name="reject-follow"),
-    path("follow-requests/<int:pk>/unfollow/", views.unfollow, name="unfollow-follow"),
-    
+    path("api/follow/", views.follow_author_api, name="follow-author-api"), 
 ]

@@ -62,7 +62,7 @@
             {% endif %}
 
             <div style="display: flex; gap: 1rem; justify-content: center; margin-bottom: 1rem;">
-              <span style="color: var(--text-muted); font-size: 0.875rem;">{{ author.posts.count }} posts</span>
+              <span style="color: var(--text-muted); font-size: 0.875rem;">{{ author.posts.count }} posts</span> <!--FIXME: Not properly displaying after a post is deleted-->
               <span style="color: var(--text-muted); font-size: 0.875rem;">{{ author.comments.count }} comments</span>
             </div>
 
