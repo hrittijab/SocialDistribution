@@ -4,6 +4,14 @@ Responses taken from ChatGPT: view all comments doesnt work after the latest pul
 Responses taken from ChatGPT: post like seem to work but the comment like doesnt. 
 Responses taken from ChatGPT: check that the front end is talking to the apis and remove/edit duplications
 
+The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
+"""
+"""
+The following written with completion assistance from Anysphere, Cursor: The follow button doesnt work and no follow requests are being sent through even with the follow model already implemented, add the necessary fixes.
+The following written with completion assistance from Anysphere, Cursor: view all comments doesnt work after the latest pull
+The following written with completion assistance from Anysphere, Cursor: post like seem to work but the comment like doesnt. 
+The following written with completion assistance from Anysphere, Cursor: check that the front end is talking to the apis and remove/edit duplications
+
 """
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
@@ -15,9 +23,9 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from django.http import JsonResponse
 from .models import Author, Post, Comment, Like, Following
-from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer, CommentsSerializer, LikesSerializer
+from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer, CommentsSerializer, LikesSerializer, AuthorWriteSerializer
 from .visibility_utils import get_visible_entries
-
+from django.core.exceptions import ObjectDoesNotExist
 
 # ========== Authentication Views ==========
 
@@ -135,8 +143,9 @@ def stream_view(request):
 def profile_view(request, author_id):
     """Render author profile page"""
     author = get_object_or_404(Author, pk=author_id)
+
     if request.user.is_superuser:
-        posts = Post.objects.filter(author=author).order_by('-published')
+        posts = Post.objects.filter(author=author, ).order_by('-published')
     else:
         posts = Post.objects.filter(author=author).exclude(visibility="DELETED").order_by('-published')
     
@@ -144,32 +153,33 @@ def profile_view(request, author_id):
     for post in posts:
         post.comments_count = post.comments.count()
         post.likes_count = post.likes.count()
-    
+    # safe user check
+    me = None
+    if request.user.is_authenticated:
+        try:
+            me = request.user.author  # may not exist for legacy users
+        except ObjectDoesNotExist:
+            me = None
+
+    is_own_profile = bool(me and me.id == author.id)
+
     follow_status = None
-    if request.user.is_authenticated and hasattr(request.user, 'author'):
-        following = Following.objects.filter(
-            follower=request.user.author,
-            followee=author
-        ).first()
-        if following:
-            follow_status = following.status
-    
-    followers_count = Following.objects.filter(
-        followee=author,
-        status='accepted'
-    ).count()
-    
-    following_count = Following.objects.filter(
-        follower=author,
-        status='accepted'
-    ).count()
+    if me:
+        rel = Following.objects.filter(follower=me, followee=author).first()
+        if rel:
+            follow_status = rel.status
+
+    followers_count = Following.objects.filter(followee=author, status='accepted').count()
+    following_count = Following.objects.filter(follower=author, status='accepted').count()
     
     return render(request, 'profile.html', {
         'profile_author': author,
         'posts': posts,
         'follow_status': follow_status,
         'followers_count': followers_count,
-        'following_count': following_count
+        'following_count': following_count,
+        'is_own_profile': is_own_profile,  
+
     })
 
 
@@ -278,7 +288,526 @@ def followReqs(request):
         'pending_count': pending_count,
         'accepted_count': accepted_count,
         'rejected_count': rejected_count,
+    # Show
+    return render(request, "shared.html", {
+        "post": entry,
+        "author": author,
+        "is_shared": True
     })
+
+
+# Following views and Django rest framework API views
+@login_required
+def followReqs(request):
+    if not hasattr(request.user, 'author'):
+        messages.error(request, 'You need to create an author profile first')
+        return redirect('home')
+    
+    follow_requests = Following.objects.filter(
+        followee=request.user.author
+    ).select_related('follower').order_by('-created_at')
+    
+    pending_count = follow_requests.filter(status='pending').count()
+    accepted_count = follow_requests.filter(status='accepted').count()
+    rejected_count = follow_requests.filter(status='rejected').count()
+    
+    return render(request, "follow_requests.html", {
+        'follow_requests': follow_requests,
+        'pending_count': pending_count,
+        'accepted_count': accepted_count,
+        'rejected_count': rejected_count,
+    })
+
+@login_required
+def add_comment_view(request, author_id, post_id):
+    """Fallback redirect for comment submission (actual creation handled by API)"""
+    return redirect('entry-detail', author_id=author_id, post_id=post_id)
+
+
+@login_required
+def authors_list_view(request):
+    """List all authors with their follow status for current user"""
+    if not hasattr(request.user, 'author'):
+        messages.error(request, "You need to create an author profile first.")
+        return redirect('home')
+
+    current_author = request.user.author
+    authors = Author.objects.exclude(id=current_author.id)
+    following_map = {
+        f.followee.id: f.status
+        for f in Following.objects.filter(follower=current_author)
+    }
+    for author in authors:
+        my_status = following_map.get(author.id)
+        reverse = Following.objects.filter(
+            follower=author, followee=current_author, status='accepted'
+        ).exists()
+
+        if my_status == "accepted" and reverse:
+            author.follow_status = "friends"
+        else:
+            author.follow_status = my_status or "none"
+
+    return render(request, 'authors_list.html', {'authors': authors})
+
+
+@login_required
+@require_POST
+def accept_follow_request(request, pk):
+    try:
+        follow_req = get_object_or_404(Following, id=pk)
+
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({"success": False, "error": "Author profile required"}, status=400)
+
+        if follow_req.followee != request.user.author:
+            return JsonResponse({"success": False, "error": "Permission denied"}, status=403)
+
+        follow_req.status = "accepted"
+        reciprocal = Following.objects.filter(
+            follower=follow_req.followee,
+            followee=follow_req.follower,
+            status="accepted"
+        ).first()
+        if reciprocal:
+            follow_req.friend = True
+            reciprocal.friend = True
+            reciprocal.save()
+
+        follow_req.save()
+        return JsonResponse({"success": True, "message": "Follow request accepted."})
+
+    except Following.DoesNotExist:
+        return JsonResponse({"success": False, "error": "Follow request not found."}, status=404)
+    except Exception as e:
+        import traceback
+        print("ERROR in accept_follow_request:", traceback.format_exc())  # log to console
+        return JsonResponse({"success": False, "error": str(e)}, status=500)
+
+
+# Reject a follow request
+@login_required
+@require_POST
+def reject_follow_request(request, pk):
+    try:
+        follow_req = get_object_or_404(Following, id=pk)
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({"error": "Author profile required"}, status=400)
+        
+        if follow_req.followee != request.user.author:
+            return JsonResponse({"error": "Permission denied"}, status=403)
+        
+        follow_req.status = "rejected"
+        follow_req.save()
+        return JsonResponse({"detail": "Follow request rejected"})
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
+
+# Unfollow someone you follow
+@login_required
+@require_POST
+def unfollow(request, pk):
+    follow_req = get_object_or_404(Following, id=pk)
+    follow_req.delete()
+    return JsonResponse({"detail": "Unfollowed successfully"})
+
+@login_required
+def profile_update_view(request):
+    if not hasattr(request.user, "author"):
+        messages.error(request, "You need an author profile first.")
+        return redirect("home")
+
+    author = request.user.author
+    if request.method == "POST":
+        form = AuthorForm(request.POST, instance=author)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Profile updated.")
+            return redirect("profile", author_id=author.id) 
+    else:
+        form = AuthorForm(instance=author)
+
+    return render(request, "profile_edit.html", {"form": form})
+
+# ========== API Views ==========
+
+class AuthorListView(generics.ListCreateAPIView):
+    queryset = Author.objects.all()
+    serializer_class = AuthorSerializer
+
+
+class AuthorDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Author.objects.all()
+    serializer_class = AuthorSerializer
+
+    def get_serializer_class(self):
+        if self.request.method in ["PUT", "PATCH"]:
+            return AuthorWriteSerializer
+        return super().get_serializer_class()
+
+    def update(self, request, *args, **kwargs):
+        partial = self.request.method == "PATCH"
+        instance = self.get_object()
+        
+        data = {k: v for k, v in request.data.items() if v is not None}
+        ser = AuthorWriteSerializer(instance, data=data, partial=partial)
+        ser.is_valid(raise_exception=True)
+        self.perform_update(ser)
+        
+        return Response(AuthorSerializer(instance).data)
+
+
+'''
+    PostListCreateView:
+    - Ensures all post creation and retrieval is scoped to a specific author.
+    - Prevents corss-author data leaks by always filtering through the URL's author_id.
+    - Centralizes author-post ownership logic to maintain consistent behaviour.
+'''
+class PostListCreateView(generics.ListCreateAPIView):
+    serializer_class = PostSerializer
+
+    def get_queryset(self):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        return Post.objects.filter(author=author).order_by('-published')
+
+    def perform_create(self, serializer):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        serializer.save(author=author)
+
+'''
+    PostDetailView:
+    Provides controlled access to individual posts while preserving data integrity.
+    Implements soft-deletion for regular users to keep references valid, 
+    while allowing superusers to fully remove posts when required.
+'''
+class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = PostSerializer
+
+    def get_queryset(self):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        return Post.objects.filter(author=author)
+    
+    def perform_destroy(self, instance):
+        if self.request.user.is_superuser:
+            instance.delete()
+        else:
+            instance.visibility = 'DELETED'
+            instance.save(update_fields=['visibility'])
+        
+
+class VisibleEntriesView(generics.ListAPIView):
+    serializer_class = EntrySerializer
+    permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        viewer = self.request.user if self.request.user.is_authenticated else None
+        return get_visible_entries(viewer, author)
+
+
+# Comment API Views
+class CommentListView(generics.ListAPIView):
+    """Get comments on a specific post"""
+    serializer_class = CommentSerializer
+
+    def get_queryset(self):
+        if 'author_id' in self.kwargs:
+            author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+            post = get_object_or_404(Post, pk=self.kwargs['post_id'], author=author)
+        else:
+            post = get_object_or_404(Post, pk=self.kwargs['post_id'])
+        return Comment.objects.filter(post=post).order_by('-published')
+
+
+class CommentCreateView(generics.CreateAPIView):
+    """Create a comment on a post"""
+    serializer_class = CommentSerializer
+
+    def perform_create(self, serializer):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        post = get_object_or_404(Post, pk=self.kwargs['post_id'])
+        serializer.save(author=author, post=post)
+
+
+# Like API Views  
+class PostLikesView(generics.ListAPIView):
+    """Get all likes on a post"""
+    serializer_class = LikeSerializer
+
+    def get_queryset(self):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        post = get_object_or_404(Post, pk=self.kwargs['post_id'], author=author)
+        return Like.objects.filter(post=post).order_by('-published')
+
+
+class LikeCreateView(generics.CreateAPIView):
+    """Create a like on a post or comment"""
+    serializer_class = LikeSerializer
+    
+    def perform_create(self, serializer):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        
+        # Determine if liking a post or comment
+        post_id = self.request.data.get('post_id')
+        comment_id = self.request.data.get('comment_id')
+        
+        if post_id:
+            post = get_object_or_404(Post, pk=post_id)
+            serializer.save(author=author, post=post)
+        elif comment_id:
+            comment = get_object_or_404(Comment, pk=comment_id)
+            serializer.save(author=author, comment=comment)
+        else:
+            raise ValueError("Must specify either post_id or comment_id")
+        
+
+# Following API views
+class FollowingListView(generics.ListCreateAPIView):
+    queryset = Following.objects.all()
+    serializer_class = FollowingSerializer
+
+@login_required
+@require_POST
+def like_post_api(request):
+    import json
+    try:
+        data = json.loads(request.body)
+        post_id = data.get('post_id')
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        post = get_object_or_404(Post, pk=post_id)
+        author = request.user.author
+        
+        like, created = Like.objects.get_or_create(
+            author=author,
+            post=post
+        )
+        
+        if not created:
+            like.delete()
+            new_count = post.likes.count()
+            return JsonResponse({'success': True, 'action': 'unliked', 'like_count': new_count})
+        
+        new_count = post.likes.count()
+        return JsonResponse({'success': True, 'action': 'liked', 'like_count': new_count})
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
+
+@login_required
+@require_POST
+def follow_author_api(request):
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'message': 'Invalid method'})
+    
+    import json
+    try:
+        data = json.loads(request.body)
+        author_id = data.get('author_id')
+        action = data.get('action')
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        followee = get_object_or_404(Author, pk=author_id)
+        follower = request.user.author
+        
+        if action == 'follow':
+            following, created = Following.objects.get_or_create(
+                follower=follower,
+                followee=followee,
+                defaults={'status': 'pending'}
+            )
+            return JsonResponse({
+                'success': True, 
+                'action': 'followed',
+                'status': following.status
+            })
+        elif action == 'unfollow':
+            Following.objects.filter(
+                follower=follower,
+                followee=followee
+            ).delete()
+            return JsonResponse({'success': True, 'action': 'unfollowed', 'status': None})
+        
+        return JsonResponse({'success': False, 'message': 'Invalid action'})
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
+
+@login_required
+@require_POST
+def create_comment_api(request):
+    import json
+    try:
+        data = json.loads(request.body)
+        post_id = data.get('post_id')
+        comment_text = data.get('comment')
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        if not post_id or not comment_text:
+            return JsonResponse({'success': False, 'message': 'Missing post_id or comment'})
+        
+        post = get_object_or_404(Post, pk=post_id)
+        author = request.user.author
+        
+        comment = Comment.objects.create(
+            author=author,
+            post=post,
+            comment=comment_text,
+            content_type='text/plain'
+        )
+        
+        return JsonResponse({
+            'success': True, 
+            'comment_id': str(comment.id),
+            'comment': {
+                'id': str(comment.id),
+                'author_name': author.author_name,
+                'comment': comment.comment,
+                'published': comment.published.isoformat(),
+                'likes_count': 0
+            },
+            'new_comment_count': post.comments.count()
+        })
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
+
+@login_required
+def delete_comment_api(request, comment_id):
+    if request.method != 'DELETE':
+        return JsonResponse({'success': False, 'message': 'Invalid method'})
+    
+    try:
+        comment = get_object_or_404(Comment, pk=comment_id)
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        if comment.author != request.user.author:
+            return JsonResponse({'success': False, 'message': 'Permission denied'})
+        
+        comment.delete()
+        return JsonResponse({'success': True})
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
+
+
+@login_required
+@require_POST
+def like_comment_api(request, comment_id):
+    """Like a comment"""
+    try:
+        print(f"Like comment API called - User: {request.user}, Comment ID: {comment_id}")
+        
+        if not hasattr(request.user, 'author'):
+            print("User has no author profile")
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        comment = get_object_or_404(Comment, pk=comment_id)
+        print(f"Comment found: {comment.id}")
+        
+        # Check if already liked
+        existing_like = Like.objects.filter(author=request.user.author, comment=comment).first()
+        if existing_like:
+            print("Already liked this comment")
+            return JsonResponse({'success': False, 'message': 'Already liked this comment'})
+        
+        # Create new like
+        like = Like.objects.create(
+            author=request.user.author,
+            comment=comment
+        )
+        print(f"Like created: {like.id}")
+        
+        new_count = comment.likes.count()
+        return JsonResponse({'success': True, 'like_id': str(like.id), 'like_count': new_count, 'message': 'Comment liked successfully'})
+    except Exception as e:
+        print(f"Error liking comment: {e}")
+        import traceback
+        traceback.print_exc()
+        return JsonResponse({'success': False, 'message': str(e)})
+
+
+def comment_likes_api(request, author_id, post_id, comment_fqid):
+    """Get likes for a specific comment - CMPUT 404 spec endpoint"""
+    try:
+        # Decode the comment FQID (URL encoded)
+        import urllib.parse
+        comment_url = urllib.parse.unquote(comment_fqid)
+        
+        # Find the comment by its URL
+        comment = Comment.objects.filter(
+            author__node_url__in=[comment_url.split('/api/authors/')[0] + '/api/'],
+            id__in=[comment_url.split('/commented/')[-1]]
+        ).first()
+        
+        if not comment:
+            return JsonResponse({'error': 'Comment not found'}, status=404)
+        
+        # Get likes for this comment
+        likes = comment.likes.all()[:5]  # Return first 5 likes as per spec
+        
+        likes_data = {
+            "type": "likes",
+            "id": f"{comment.get_url()}/likes",
+            "web": f"{comment.get_web_url()}/likes",
+            "page_number": 1,
+            "size": 50,
+            "count": comment.likes.count(),
+            "src": []
+        }
+        
+        for like in likes:
+            likes_data["src"].append({
+                "type": "like",
+                "author": AuthorSerializer(like.author).data,
+                "published": like.published.isoformat(),
+                "id": like.get_url(),
+                "object": comment.get_url()
+            })
+        
+        return JsonResponse(likes_data)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+
+def author_public_profile(request, author_id):
+    
+    author = get_object_or_404(Author, pk=author_id)
+    posts = Post.objects.filter(author=author, visibility=Post.PUBLIC).order_by('-published')
+
+    for p in posts:
+        p.comments_count = p.comments.count()
+        p.likes_count = p.likes.count()
+
+    # followers_count = Following.objects.filter(followee=author, status='accepted').count()
+    # following_count = Following.objects.filter(follower=author, status='accepted').count()
+
+    # follow_status = None
+    # if request.user.is_authenticated and hasattr(request.user, 'author'):
+    #     rel = Following.objects.filter(follower=request.user.author, followee=author).first()
+    #     if rel:
+    #         follow_status = rel.status
+
+    return render(request, 'profile.html', {
+        'profile_author': author,   
+        'posts': posts,
+        'follow_status': None, 
+        'followers_count': None,
+        'following_count': None,
+    })
+
+    class AuthorForm(forms.ModelForm):
+        github = forms.URLField(required=False)
+        profile_image = forms.URLField(required=False)
+
+    class Meta:
+        model = Author
+        fields = ["author_name", "github", "profile_image"]
 
 @login_required
 def add_comment_view(request, author_id, post_id):

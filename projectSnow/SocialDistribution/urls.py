@@ -15,7 +15,7 @@ urlpatterns = [
     # ========== Frontend / Template URLs ==========
     path('stream/', views.stream_view, name='stream'),
     path('authors/list/', views.authors_list_view, name='authors-list'),
-    path('authors/<uuid:author_id>/profile/', views.profile_view, name='profile'),
+    # path('authors/<uuid:author_id>/profile/', views.profile_view, name='profile'),
     path('profile/edit/', views.profile_edit_view, name='profile-edit'),
 
     # Entries / Posts
@@ -23,6 +23,11 @@ urlpatterns = [
     path('authors/<uuid:author_id>/posts/<uuid:post_id>/', views.entry_detail_view, name='entry-detail'),
     path('authors/<uuid:author_id>/posts/<uuid:post_id>/edit/', views.entry_edit_view, name='entry-edit'),
     path('authors/<uuid:author_id>/posts/<uuid:post_id>/comment/', views.add_comment_view, name='add-comment'),
+    path('authors/<uuid:author_id>/public/', views.author_public_profile, name='author-public-profile'),
+    path('authors/<uuid:author_id>/profile/', views.profile_view, name='profile'),   
+
+
+
     path('entry/<uuid:author_id>/<uuid:post_id>/', views.share_view, name='share'),
     # ========== Follow Request / Following ==========
     path("follow/requests/", views.followReqs, name="followReqs"),

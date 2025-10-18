@@ -10,6 +10,9 @@ The following written with completion assistance from Anysphere, Cursor: Seems l
 {% extends "base.html" %}
 
 {% block title %}{{ profile_author.author_name }} - Profile{% endblock %}
+    <p style="font-size:12px;color:#888">
+    debug author_id: {{ profile_author.id }} · raw desc: {{ profile_author.description|default:"<empty>" }}
+    </p>
 
 {% block content %}
 <!-- Profile Header -->
@@ -27,33 +30,38 @@ The following written with completion assistance from Anysphere, Cursor: Seems l
         <!-- Profile Info -->
         <div style="flex: 1;">
             <h1 style="font-size: 2rem; margin-bottom: 0.5rem;">{{ profile_author.author_name }}</h1>
-            {% if posts.0.description %}
-            <p style="color: var(--text-muted); margin-bottom: 1rem;">{{ posts.0.description }}</p>
+            {% if profile_author.description %}
+                <p style="color: var(--text-muted); margin-bottom: 1rem;">
+                    {{ profile_author.description }}
+                </p>
             {% else %}
-            <p style="color: var(--text-muted); margin-bottom: 1rem; font-style: italic;">No bio yet</p>
+                <p style="color: var(--text-muted); margin-bottom: 1rem; font-style: italic;">
+                    No bio yet
+                </p>
             {% endif %}
-            <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
-                {% if profile_author.github %}
-                <a href="{{ profile_author.github }}" target="_blank" class="btn btn-secondary">GitHub</a>
-                {% endif %}
-            </div>
+
         </div>
         
         <!-- Action Buttons (Right Corner) -->
-        <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-left: auto;">
-            {% if user.is_authenticated and user.author and user.author == profile_author %}
-            <a href="{% url 'profile-edit' %}" class="btn btn-primary" style="white-space: nowrap;">Edit Profile</a>
-            {% endif %}
-            {% if user.is_authenticated and user.author and user.author != profile_author %}
-                {% if follow_status == 'pending' %}
-                <button id="followBtn" class="btn btn-secondary" onclick="toggleFollow('{{ profile_author.id }}')" style="white-space: nowrap;">Pending</button>
-                {% elif follow_status == 'accepted' %}
-                <button id="followBtn" class="btn btn-secondary" onclick="toggleFollow('{{ profile_author.id }}')" style="white-space: nowrap;">Unfollow</button>
-                {% else %}
-                <button id="followBtn" class="btn btn-primary" onclick="toggleFollow('{{ profile_author.id }}')" style="white-space: nowrap;">Follow</button>
+            <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-left: auto;">
+            {% if user.is_authenticated and user.author and user.author.id == profile_author.id %}
+                <!-- Owner view -->
+                <a href="{% url 'profile-edit' %}" class="btn btn-primary" style="white-space: nowrap;">
+                Edit Profile
+                </a>
+            {% else %}
+                <!-- Viewer (not owner) view -->
+                <button id="followBtn"
+                        class="btn {% if follow_status in 'accepted,pending' %}btn-secondary{% else %}btn-primary{% endif %}"
+                        onclick="toggleFollow('{{ profile_author.id }}')"
+                        style="white-space: nowrap;">
+                {% if follow_status == 'accepted' %}Unfollow
+                {% elif follow_status == 'pending' %}Pending
+                {% else %}Follow
                 {% endif %}
+                </button>
             {% endif %}
-        </div>
+            </div>
     </div>
 </div>
 

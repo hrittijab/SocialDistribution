@@ -2,7 +2,13 @@
 Responses from ChatGPT: Help me connect frontend to backend
 Responses from ChatGPT: Seems like backend is not using API responses...edit to make sure that api responses are being used.
 -->
-
+<!--
+The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
+-->
+<!--
+The following written with completion assistance from Anysphere, Cursor: Help me connect frontend to backend
+The following written with completion assistance from Anysphere, Cursor: Seems like backend is not using API responses...edit to make sure that api responses are being used.
+-->
 {% extends "base.html" %}
 
 {% block title %}{{ post.title }} - Social Distribution{% endblock %}
@@ -95,7 +101,6 @@ Responses from ChatGPT: Seems like backend is not using API responses...edit to 
                   <strong style="color: var(--text-dark);">{{ comment.author.author_name }}</strong>
                   <span style="color: var(--text-muted); font-size: 0.8rem;">{{ comment.published|timesince }} ago</span>
                   <span id="comment-like-info-{{ comment.id }}" style="color: #6b7280; font-size: 0.8rem; {% if comment.likes.count == 0 %}display: none;{% endif %}">• <span id="comment-like-count-{{ comment.id }}">{{ comment.likes.count }}</span> <span id="comment-like-text-{{ comment.id }}">like{{ comment.likes.count|pluralize }}</span></span>
-                </div>
                 <div style="display: flex; align-items: center; gap: 0.5rem;">
                   {% if user.is_authenticated %}
                     <button id="like-comment-btn-{{ comment.id }}" onclick="likeComment('{{ comment.id }}')" style="background: var(--primary-blue); color: white; border: none; padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem; font-weight: 500;">
