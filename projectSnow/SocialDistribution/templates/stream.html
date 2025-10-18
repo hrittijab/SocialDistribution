@@ -89,9 +89,15 @@ Responses from ChatGPT: Seems like backend is not using API responses...edit to 
                 </form>
                 
                 <!-- Right: Share Button -->
-                <button style="background: var(--primary-blue); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
-                    Share
-                </button>
+                {% if post.visibility == "FRIENDS" %}
+                    <button style="background: var(--neutral-gray); color: var(--white); border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: not-allowed; font-weight: 500;" disabled title="Cannot share friends-only posts">
+                        Share
+                    </button>
+                {% else %}
+                    <button onclick="openShareModal('{{ post.id }}', '{{ post.author.id }}')" style="background: var(--primary-blue); color: var(--white); border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
+                        Share
+                    </button>
+                {% endif %}
             </div>
             
             <!-- Like Count -->
