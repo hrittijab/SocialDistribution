@@ -1,3 +1,4 @@
+<!--Responses from ChatGPT: Seems like backend is not using API responses...edit to make sure that api responses are being used.-->
 {% extends "base.html" %}
 
 {% block title %}Authors - Social Distribution{% endblock %}
@@ -34,7 +35,7 @@
   {% if authors %}
     {% for author in authors %}
       {% if user.is_authenticated and user.author != author %}
-        <div class="card">
+        <div id="author-card-{{ author.id }}" class="card">
           <div class="card-body" style="text-align: center;">
             {% if author.profile_image %}
               <img src="{{ author.profile_image }}" alt="{{ author.author_name }}"
@@ -106,6 +107,11 @@ document.getElementById('searchInput').addEventListener('input', function(e) {
 // 🔹 Follow / Unfollow API Action
 async function followAction(authorId, action) {
   try {
+    const followBtn = document.getElementById('follow-btn-' + authorId);
+    const originalText = followBtn.textContent;
+    followBtn.disabled = true;
+    followBtn.textContent = '...';
+    
     const res = await fetch("{% url 'follow-author-api' %}", {
       method: "POST",
       headers: {
@@ -116,14 +122,28 @@ async function followAction(authorId, action) {
     });
     const data = await res.json();
     if (data.success) {
-      alert(action === 'follow' ? 'Follow request sent!' : 'Unfollowed successfully!');
-      location.reload();
+      if (action === 'follow') {
+        followBtn.textContent = 'Requested';
+        followBtn.className = 'btn btn-outline-secondary';
+        followBtn.disabled = true;
+        alert('Follow request sent!');
+      } else {
+        followBtn.textContent = 'Follow';
+        followBtn.className = 'btn btn-primary';
+        followBtn.disabled = false;
+        followBtn.setAttribute('onclick', `followAction('${authorId}', 'follow')`);
+        alert('Unfollowed successfully!');
+      }
     } else {
       alert(data.message || 'Error processing request');
+      followBtn.textContent = originalText;
+      followBtn.disabled = false;
     }
   } catch (err) {
     console.error(err);
     alert('Network error.');
+    const followBtn = document.getElementById('follow-btn-' + authorId);
+    followBtn.disabled = false;
   }
 }
 </script>

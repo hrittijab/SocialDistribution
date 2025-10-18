@@ -1,29 +1,73 @@
+"""
+Responses taken from ChatGPT: This is the API specs for comments and likes given by the project description check if the code matches and make any necessary changes
+Responses taken from ChatGPT: The follow button doesnt work and no follow requests are being sent through even with the follow model already implemented, add the necessary fixes.
+Responses taken from ChatGPT: Check that the serializers match the API specs given by the project description and make any necessary changes.
+"""
 from rest_framework import serializers
 from .models import Author, Post, Entry, Comment, Like, Following
 
 class AuthorSerializer(serializers.ModelSerializer):
-    author_url = serializers.SerializerMethodField()
-
     class Meta:
         model = Author
-        fields = ['id', 'author_name', 'node_url', 'author_url']
-
-    def get_author_url(self, obj):
-        return obj.get_url()
+        fields = ['type', 'id', 'host', 'displayName', 'github', 'profileImage', 'web']
+    
+    def to_representation(self, instance):
+        return {
+            "type": "author",
+            "id": instance.get_url(),
+            "host": instance.node_url,
+            "displayName": instance.author_name,
+            "github": instance.github or "",
+            "profileImage": instance.profile_image or "",
+            "web": instance.get_web_url()
+        }
 
 class PostSerializer(serializers.ModelSerializer):
-    post_url = serializers.SerializerMethodField()
     class Meta:
         model = Post
-        fields = ['id', 'author', 'title', 'description', 'content', 'image', 'post_url']
+        fields = ['id', 'title', 'description', 'content', 'content_type', 'visibility', 'image']
 
-    def get_post_url(self, obj):
-        return obj.get_url()
+    def to_representation(self, instance):
+        """Convert to CMPUT 404 spec Entry object format"""
+        comments_list = instance.comments.all().order_by('-published')[:5]
+        comments_data = {
+            "type": "comments",
+            "id": f"{instance.get_url()}/comments",
+            "web": f"{instance.get_web_url()}",
+            "page_number": 1,
+            "size": 5,
+            "count": instance.comments.count(),
+            "src": CommentSerializer(comments_list, many=True).data if comments_list else []
+        }
+        
+        likes_list = instance.likes.all().order_by('-published')[:5]
+        likes_data = {
+            "type": "likes",
+            "id": f"{instance.get_url()}/likes",
+            "web": f"{instance.get_web_url()}",
+            "page_number": 1,
+            "size": 50,
+            "count": instance.likes.count(),
+            "src": LikeSerializer(likes_list, many=True).data if likes_list else []
+        }
+        
+        return {
+            "type": "entry",
+            "id": instance.get_url(),
+            "title": instance.title,
+            "web": instance.get_web_url(),
+            "description": instance.description or "",
+            "contentType": instance.content_type,
+            "content": instance.content,
+            "author": AuthorSerializer(instance.author).data,
+            "comments": comments_data,
+            "likes": likes_data,
+            "published": instance.published.isoformat(),
+            "visibility": instance.visibility
+        }
     
-    def create(self,validated_data):
-        '''
-        Create and return a new post
-        '''
+    def create(self, validated_data):
+        """Create and return a new post"""
         return Post.objects.create(**validated_data)
         
 
@@ -62,6 +106,7 @@ class FollowingSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["id", "created_at"]
+        
 
     def get_friend(self, obj):
 
@@ -74,65 +119,138 @@ class FollowingSerializer(serializers.ModelSerializer):
     
 
 class EntrySerializer(serializers.ModelSerializer):
-    entry_url = serializers.SerializerMethodField()
-
     class Meta:
         model = Entry
-        fields = ['id', 'author', 'title', 'content', 'visibility', 'published', 'entry_url']
+        fields = ['id', 'title', 'content', 'visibility']
 
-    def get_entry_url(self, obj):
-        return f"{obj.author.node_url}/authors/{obj.author.id}/entries/{obj.id}"
-
-
-class CommentSerializer(serializers.ModelSerializer):
-    """Serializer for Comment objects according to CMPUT 404 spec"""
-    author = AuthorSerializer(read_only=True)
-    comment_url = serializers.SerializerMethodField()
-    entry = serializers.SerializerMethodField()
-    web = serializers.SerializerMethodField()
-    
-    class Meta:
-        model = Comment
-        fields = ['type', 'id', 'author', 'comment', 'contentType', 'published', 'comment_url', 'entry', 'web']
-        read_only_fields = ['id', 'published']
-    
-    def get_type(self, obj):
-        return "comment"
-    
-    def get_comment_url(self, obj):
-        return obj.get_url()
-    
-    def get_entry(self, obj):
-        return obj.post.get_url()
-    
-    def get_web(self, obj):
-        return obj.get_web_url()
-    
     def to_representation(self, instance):
-        """Convert field names to match CMPUT 404 spec"""
-        representation = super().to_representation(instance)
-        representation['type'] = 'comment'
-        representation['id'] = instance.get_url()
-        representation['contentType'] = instance.content_type
-        return representation
+        """Convert to CMPUT 404 spec Entry object format"""
+        return {
+            "type": "entry",
+            "id": f"{instance.author.node_url}/api/authors/{instance.author.id}/entries/{instance.id}",
+            "title": instance.title,
+            "web": f"{instance.author.node_url}/authors/{instance.author.id}/entries/{instance.id}",
+            "description": "",
+            "contentType": "text/plain",
+            "content": instance.content,
+            "author": AuthorSerializer(instance.author).data,
+            "comments": {
+                "type": "comments",
+                "id": f"{instance.author.node_url}/api/authors/{instance.author.id}/entries/{instance.id}/comments",
+                "web": f"{instance.author.node_url}/authors/{instance.author.id}/entries/{instance.id}",
+                "page_number": 1,
+                "size": 5,
+                "count": 0,
+                "src": []
+            },
+            "likes": {
+                "type": "likes",
+                "id": f"{instance.author.node_url}/api/authors/{instance.author.id}/entries/{instance.id}/likes",
+                "web": f"{instance.author.node_url}/authors/{instance.author.id}/entries/{instance.id}",
+                "page_number": 1,
+                "size": 50,
+                "count": 0,
+                "src": []
+            },
+            "published": instance.published.isoformat(),
+            "visibility": instance.visibility
+        }
 
 
 class LikeSerializer(serializers.ModelSerializer):
     """Serializer for Like objects according to CMPUT 404 spec"""
     author = AuthorSerializer(read_only=True)
-    object = serializers.SerializerMethodField()
     
     class Meta:
         model = Like
         fields = ['type', 'id', 'author', 'published', 'object']
         read_only_fields = ['id', 'published']
     
-    def get_object(self, obj):
-        return obj.get_object_url()
+    def to_representation(self, instance):
+        """Convert field names to match CMPUT 404 spec"""
+        return {
+            "type": "like",
+            "author": AuthorSerializer(instance.author).data,
+            "published": instance.published.isoformat(),
+            "id": instance.get_url(),
+            "object": instance.get_object_url()
+        }
+
+
+class CommentSerializer(serializers.ModelSerializer):
+    """Serializer for Comment objects according to CMPUT 404 spec"""
+    author = AuthorSerializer(read_only=True)
+    
+    class Meta:
+        model = Comment
+        fields = ['type', 'id', 'author', 'comment', 'contentType', 'published', 'entry', 'web', 'likes']
+        read_only_fields = ['id', 'published']
     
     def to_representation(self, instance):
         """Convert field names to match CMPUT 404 spec"""
-        representation = super().to_representation(instance)
-        representation['type'] = 'like'
-        representation['id'] = instance.get_url()
-        return representation
+        likes_list = instance.likes.all()[:5]
+        comment_likes = {
+            "type": "likes",
+            "id": f"{instance.get_url()}/likes",
+            "web": f"{instance.get_web_url()}/likes",
+            "page_number": 1,
+            "size": 50,
+            "count": instance.likes.count(),
+            "src": LikeSerializer(likes_list, many=True).data
+        }
+        
+        return {
+            "type": "comment",
+            "author": AuthorSerializer(instance.author).data,
+            "comment": instance.comment,
+            "contentType": instance.content_type,
+            "published": instance.published.isoformat(),
+            "id": instance.get_url(),
+            "entry": instance.post.get_url(),
+            "web": instance.get_web_url(),
+            "likes": comment_likes
+        }
+
+
+class CommentsSerializer(serializers.Serializer):
+    """Paginated list of comments according to CMPUT 404 spec"""
+    type = serializers.CharField(default="comments", read_only=True)
+    id = serializers.CharField()
+    web = serializers.CharField()
+    page_number = serializers.IntegerField(default=1)
+    size = serializers.IntegerField(default=5)
+    count = serializers.IntegerField()
+    src = CommentSerializer(many=True)
+    
+    def to_representation(self, instance):
+        return {
+            "type": "comments",
+            "id": instance.get('id'),
+            "web": instance.get('web'),
+            "page_number": instance.get('page_number', 1),
+            "size": instance.get('size', 5),
+            "count": instance.get('count'),
+            "src": CommentSerializer(instance.get('src', []), many=True).data
+        }
+
+
+class LikesSerializer(serializers.Serializer):
+    """Paginated list of likes according to CMPUT 404 spec"""
+    type = serializers.CharField(default="likes", read_only=True)
+    id = serializers.CharField()
+    web = serializers.CharField()
+    page_number = serializers.IntegerField(default=1)
+    size = serializers.IntegerField(default=50)
+    count = serializers.IntegerField()
+    src = LikeSerializer(many=True)
+    
+    def to_representation(self, instance):
+        return {
+            "type": "likes",
+            "id": instance.get('id'),
+            "web": instance.get('web'),
+            "page_number": instance.get('page_number', 1),
+            "size": instance.get('size', 50),
+            "count": instance.get('count'),
+            "src": LikeSerializer(instance.get('src', []), many=True).data
+        }

@@ -1,3 +1,10 @@
+"""
+Responses taken from ChatGPT: The follow button doesnt work and no follow requests are being sent through even with the follow model already implemented, add the necessary fixes.
+Responses taken from ChatGPT: view all comments doesnt work after the latest pull
+Responses taken from ChatGPT: post like seem to work but the comment like doesnt. 
+Responses taken from ChatGPT: check that the front end is talking to the apis and remove/edit duplications
+
+"""
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import login, authenticate, logout
@@ -7,8 +14,8 @@ from django.contrib import messages
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from django.http import JsonResponse
-from .models import Author, Post, Entry, Comment, Like, Following
-from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer
+from .models import Author, Post, Comment, Like, Following
+from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer, CommentsSerializer, LikesSerializer
 from .visibility_utils import get_visible_entries
 
 
@@ -96,7 +103,14 @@ def stream_view(request):
     if filter_type == "public":
         posts = posts.filter(visibility="PUBLIC")
     elif filter_type == "friends":
-        posts = posts.filter(visibility="FRIENDS")
+        
+        # Collect all friends' posts visible to the viewer
+        friends_posts = Post.objects.none()
+        for author in Author.objects.exclude(id=viewer.id):
+            visible_posts = get_visible_entries(request.user, author).filter(visibility=Post.FRIENDS)
+            friends_posts |= visible_posts
+        posts = friends_posts
+
     elif filter_type == "images":
         posts = posts.filter(image__isnull=False).exclude(image="")
 
@@ -110,34 +124,6 @@ def stream_view(request):
         "posts": posts,
         "current_filter": filter_type
     })
-
-
-@login_required
-def entry_delete_view(request, author_id, post_id):
-    """Delete a post (soft delete for author, hard delete for admin)."""
-    post = get_object_or_404(Post, pk=post_id, author_id=author_id)
-
-    if request.method != "POST":
-        messages.error(request, "Invalid delete request.")
-        return redirect("entry-detail", author_id=author_id, post_id=post_id)
-
-    if request.user.is_superuser:
-        post.delete()
-        messages.success(request, "Post permanently deleted by admin.")
-        return redirect("stream")
-
-    if hasattr(post.author, "user") and post.author.user == request.user:
-        post.visibility = "DELETED"
-        post.save(update_fields=["visibility"])
-        messages.success(request, "Post deleted successfully.")
-    else:
-        messages.error(request, "You can only delete your own posts.")
-
-    return redirect("stream")
-
-
-
-
 
 
 @login_required
@@ -184,20 +170,12 @@ def profile_view(request, author_id):
 
 @login_required
 def profile_edit_view(request):
-    """Edit user profile"""
+    """Render profile edit form (actual update handled by API)"""
     if not hasattr(request.user, 'author'):
         messages.error(request, 'You need to create an author profile first')
         return redirect('home')
     
     author = request.user.author
-    
-    if request.method == 'POST':
-        author.author_name = request.POST.get('display_name', author.author_name)
-        author.github = request.POST.get('github', '')
-        author.profile_image = request.POST.get('profile_image', '')
-        author.save()
-        messages.success(request, 'Profile updated successfully')
-        return redirect('profile', author_id=author.id)
     
     return render(request, 'profile_edit.html', {
         'author': author
@@ -206,54 +184,21 @@ def profile_edit_view(request):
 
 @login_required
 def entry_create_view(request):
-    """Create a new entry/post"""
+    """Render the create entry/post form (actual creation handled by API)"""
     if not hasattr(request.user, 'author'):
         messages.error(request, 'You need to create an author profile first')
         return redirect('home')
-    
-    if request.method == 'POST':
-        author = request.user.author
-        title = request.POST.get('title')
-        content = request.POST.get('content')
-        content_type = request.POST.get('content_type', 'text/plain')
-        visibility = request.POST.get('visibility', 'PUBLIC')
-        image = request.FILES.get('image')
-        
-        post = Post.objects.create(
-            author=author,
-            title=title,
-            content=content,
-            content_type=content_type,
-            visibility=visibility,
-            image=image
-        )
-        
-        messages.success(request, 'Post created successfully')
-        return redirect('entry-detail', author_id=author.id, post_id=post.id)
     
     return render(request, 'entry_create.html')
 
 
 @login_required
 def entry_edit_view(request, author_id, post_id):
-    """Edit an existing entry/post"""
+    """Render the edit entry/post form (actual update/delete handled by API)"""
     post = get_object_or_404(Post, pk=post_id, author_id=author_id)
     
     if hasattr(post.author, 'user') and post.author.user != request.user:
         messages.error(request, 'You can only edit your own posts')
-        return redirect('entry-detail', author_id=author_id, post_id=post_id)
-    
-    if request.method == 'POST':
-        post.title = request.POST.get('title', post.title)
-        post.content = request.POST.get('content', post.content)
-        post.content_type = request.POST.get('content_type', post.content_type)
-        post.visibility = request.POST.get('visibility', post.visibility)
-        
-        if request.FILES.get('image'):
-            post.image = request.FILES.get('image')
-        
-        post.save()
-        messages.success(request, 'Post updated successfully')
         return redirect('entry-detail', author_id=author_id, post_id=post_id)
     
     return render(request, 'entry_edit.html', {
@@ -266,7 +211,7 @@ def entry_detail_view(request, author_id, post_id):
     author = get_object_or_404(Author, pk=author_id)
     entry = get_object_or_404(Post, pk=post_id, author=author)
 
-    if entry.visibility == Entry.UNLISTED:
+    if entry.visibility == Post.UNLISTED:
         return render(request, "entry_detail.html", {"post": entry, "author": author})
 
     visible_entries = get_visible_entries(request.user, author)
@@ -274,7 +219,7 @@ def entry_detail_view(request, author_id, post_id):
         messages.error(request, "You don't have permission to view this entry.")
         return redirect("stream")
 
-    comments = entry.comments.all().order_by("-published")
+    comments = entry.comments.all().order_by("-published").prefetch_related('likes')
     entry.comments_count = comments.count()
     entry.likes_count = entry.likes.count()
 
@@ -308,27 +253,8 @@ def followReqs(request):
     })
 
 @login_required
-@require_POST
 def add_comment_view(request, author_id, post_id):
-    """Handle comment submission from the frontend"""
-    if not hasattr(request.user, 'author'):
-        messages.error(request, 'You need to create an author profile first')
-        return redirect('entry-detail', author_id=author_id, post_id=post_id)
-    
-    post = get_object_or_404(Post, pk=post_id)
-    commenter = request.user.author
-    
-    comment_text = request.POST.get('comment')
-    
-    if comment_text and commenter:
-        Comment.objects.create(
-            author=commenter,
-            post=post,
-            comment=comment_text,
-            content_type='text/plain'
-        )
-        messages.success(request, 'Comment added successfully')
-    
+    """Fallback redirect for comment submission (actual creation handled by API)"""
     return redirect('entry-detail', author_id=author_id, post_id=post_id)
 
 
@@ -445,13 +371,20 @@ class PostListCreateView(generics.ListCreateAPIView):
         serializer.save(author=author)
 
 
-class PostDetailView(generics.RetrieveDestroyAPIView):
+class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = PostSerializer
 
     def get_queryset(self):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         return Post.objects.filter(author=author)
-
+    
+    def perform_destroy(self, instance):
+        if self.request.user.is_superuser:
+            instance.delete()
+        else:
+            instance.visibility = 'DELETED'
+            instance.save(update_fields=['visibility'])
+        
 
 class VisibleEntriesView(generics.ListAPIView):
     serializer_class = EntrySerializer
@@ -543,9 +476,11 @@ def like_post_api(request):
         
         if not created:
             like.delete()
-            return JsonResponse({'success': True, 'action': 'unliked'})
+            new_count = post.likes.count()
+            return JsonResponse({'success': True, 'action': 'unliked', 'like_count': new_count})
         
-        return JsonResponse({'success': True, 'action': 'liked'})
+        new_count = post.likes.count()
+        return JsonResponse({'success': True, 'action': 'liked', 'like_count': new_count})
     except Exception as e:
         return JsonResponse({'success': False, 'message': str(e)})
 
@@ -614,7 +549,18 @@ def create_comment_api(request):
             content_type='text/plain'
         )
         
-        return JsonResponse({'success': True, 'comment_id': str(comment.id)})
+        return JsonResponse({
+            'success': True, 
+            'comment_id': str(comment.id),
+            'comment': {
+                'id': str(comment.id),
+                'author_name': author.author_name,
+                'comment': comment.comment,
+                'published': comment.published.isoformat(),
+                'likes_count': 0
+            },
+            'new_comment_count': post.comments.count()
+        })
     except Exception as e:
         return JsonResponse({'success': False, 'message': str(e)})
 
@@ -638,7 +584,85 @@ def delete_comment_api(request, comment_id):
         return JsonResponse({'success': False, 'message': str(e)})
 
 
+@login_required
+@require_POST
+def like_comment_api(request, comment_id):
+    """Like a comment"""
+    try:
+        print(f"Like comment API called - User: {request.user}, Comment ID: {comment_id}")
+        
+        if not hasattr(request.user, 'author'):
+            print("User has no author profile")
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        comment = get_object_or_404(Comment, pk=comment_id)
+        print(f"Comment found: {comment.id}")
+        
+        # Check if already liked
+        existing_like = Like.objects.filter(author=request.user.author, comment=comment).first()
+        if existing_like:
+            print("Already liked this comment")
+            return JsonResponse({'success': False, 'message': 'Already liked this comment'})
+        
+        # Create new like
+        like = Like.objects.create(
+            author=request.user.author,
+            comment=comment
+        )
+        print(f"Like created: {like.id}")
+        
+        new_count = comment.likes.count()
+        return JsonResponse({'success': True, 'like_id': str(like.id), 'like_count': new_count, 'message': 'Comment liked successfully'})
+    except Exception as e:
+        print(f"Error liking comment: {e}")
+        import traceback
+        traceback.print_exc()
+        return JsonResponse({'success': False, 'message': str(e)})
 
 
+def comment_likes_api(request, author_id, post_id, comment_fqid):
+    """Get likes for a specific comment - CMPUT 404 spec endpoint"""
+    try:
+        # Decode the comment FQID (URL encoded)
+        import urllib.parse
+        comment_url = urllib.parse.unquote(comment_fqid)
+        
+        # Find the comment by its URL
+        comment = Comment.objects.filter(
+            author__node_url__in=[comment_url.split('/api/authors/')[0] + '/api/'],
+            id__in=[comment_url.split('/commented/')[-1]]
+        ).first()
+        
+        if not comment:
+            return JsonResponse({'error': 'Comment not found'}, status=404)
+        
+        # Get likes for this comment
+        likes = comment.likes.all()[:5]  # Return first 5 likes as per spec
+        
+        likes_data = {
+            "type": "likes",
+            "id": f"{comment.get_url()}/likes",
+            "web": f"{comment.get_web_url()}/likes",
+            "page_number": 1,
+            "size": 50,
+            "count": comment.likes.count(),
+            "src": []
+        }
+        
+        for like in likes:
+            likes_data["src"].append({
+                "type": "like",
+                "author": AuthorSerializer(like.author).data,
+                "published": like.published.isoformat(),
+                "id": like.get_url(),
+                "object": comment.get_url()
+            })
+        
+        return JsonResponse(likes_data)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
 
 
+         
+
+        

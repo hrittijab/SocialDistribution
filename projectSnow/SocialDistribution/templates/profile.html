@@ -1,3 +1,9 @@
+<!--
+Responses taken from ChatGPT: check that the front end is talking to the apis and remove/edit duplications
+Responses from ChatGPT: Seems like backend is not using API responses...edit to make sure that api responses are being used.
+
+
+-->
 {% extends "base.html" %}
 
 {% block title %}{{ profile_author.author_name }} - Profile{% endblock %}
@@ -113,14 +119,14 @@
                 <!-- Interaction Bar -->
                 <div style="background: #f8f9fa; padding: 1rem; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--border-color);">
                     <!-- Left: Like Button -->
-                    <button onclick="likePost('{{ post.id }}')" style="background: var(--primary-blue); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
+                    <button id="like-btn-{{ post.id }}" onclick="likePost('{{ post.id }}')" style="background: var(--primary-blue); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
                         Like
                     </button>
                     
                     <!-- Center: Comment Input -->
-                    <form method="post" action="{% url 'add-comment' post.author.id post.id %}" style="flex: 1; margin: 0 1rem;">
+                    <form onsubmit="addComment(event, '{{ post.id }}', '{{ post.author.id }}')" style="flex: 1; margin: 0 1rem;">
                         {% csrf_token %}
-                        <input type="text" name="comment" placeholder="add comment" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem;" required>
+                        <input type="text" name="comment" id="comment-{{ post.id }}" placeholder="add comment" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem;" required>
                     </form>
                     
                     <!-- Right: Share Button -->
@@ -130,11 +136,9 @@
                 </div>
                 
                 <!-- Like Count -->
-                {% if post.likes_count > 0 %}
-                <div style="padding: 0.5rem 1rem; background: white; border-top: 1px solid var(--border-color);">
-                    <strong style="color: var(--text-dark);">{{ post.likes_count }} likes</strong>
+                <div id="like-section-{{ post.id }}" style="padding: 0.5rem 1rem; background: white; border-top: 1px solid var(--border-color); {% if post.likes_count == 0 %}display: none;{% endif %}">
+                    <strong style="color: var(--text-dark);"><span id="like-count-{{ post.id }}">{{ post.likes_count }}</span> <span id="like-text-{{ post.id }}">like{{ post.likes_count|pluralize }}</span></strong>
                 </div>
-                {% endif %}
                 
                 <!-- Comments Count -->
                 {% if post.comments_count > 0 %}
@@ -189,7 +193,31 @@
 </div>
 
 <script>
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+
 function likePost(postId) {
+    const likeBtn = document.getElementById('like-btn-' + postId);
+    const likeSection = document.getElementById('like-section-' + postId);
+    const likeCount = document.getElementById('like-count-' + postId);
+    const likeText = document.getElementById('like-text-' + postId);
+    
+    const originalText = likeBtn.textContent;
+    likeBtn.disabled = true;
+    likeBtn.textContent = '...';
+    
     fetch(`/api/likes/`, {
         method: 'POST',
         headers: {
@@ -203,14 +231,79 @@ function likePost(postId) {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            location.reload();
+            const count = data.like_count;
+            likeCount.textContent = count;
+            likeText.textContent = count === 1 ? 'like' : 'likes';
+            
+            if (count > 0) {
+                likeSection.style.display = 'block';
+            } else {
+                likeSection.style.display = 'none';
+            }
+            
+            if (data.action === 'liked') {
+                likeBtn.textContent = 'Unlike';
+                likeBtn.style.background = '#ef4444';
+            } else {
+                likeBtn.textContent = 'Like';
+                likeBtn.style.background = 'var(--primary-blue)';
+            }
+            likeBtn.disabled = false;
         } else {
             alert(data.message || 'Failed to like post');
+            likeBtn.textContent = originalText;
+            likeBtn.disabled = false;
         }
     })
     .catch(error => {
         console.error('Error:', error);
         alert('Failed to like post');
+        likeBtn.textContent = originalText;
+        likeBtn.disabled = false;
+    });
+}
+
+function addComment(event, postId, authorId) {
+    event.preventDefault();
+    
+    const commentInput = document.getElementById('comment-' + postId);
+    const commentText = commentInput.value.trim();
+    
+    if (!commentText) {
+        alert('Please enter a comment');
+        return;
+    }
+    
+    const csrftoken = getCookie('csrftoken');
+    
+    fetch('/api/comments/create/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrftoken
+        },
+        body: JSON.stringify({
+            post_id: postId,
+            comment: commentText
+        })
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(data => {
+                throw new Error(data.message || 'Failed to add comment');
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            commentInput.value = '';
+            alert('Comment added! Refresh to see it or visit the post detail page.');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Failed to add comment: ' + error.message);
     });
 }
 

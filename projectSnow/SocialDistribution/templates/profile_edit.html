@@ -1,3 +1,7 @@
+<!--
+Responses taken from ChatGPT: check that the front end is talking to the apis and remove/edit duplications
+
+-->
 {% extends "base.html" %}
 
 {% block title %}Edit Profile - Social Distribution{% endblock %}
@@ -9,105 +13,93 @@
             <h2 class="card-title">Edit Profile</h2>
         </div>
         <div class="card-body">
-            <form method="post" enctype="multipart/form-data">
+            <form id="editProfileForm">
                 {% csrf_token %}
                 
-                <!-- Profile Picture -->
-                <div class="form-group" style="text-align: center;">
-                    <label class="form-label">Profile Picture</label>
-                    <div style="margin: 1rem 0;">
-                        <div style="width: 120px; height: 120px; border-radius: 50%; background: var(--light-blue); display: flex; align-items: center; justify-content: center; font-size: 3rem; color: var(--primary-blue); margin: 0 auto;">
-                            AJ
-                        </div>
-                    </div>
-                    <input type="file" id="profile_image" name="profile_image" class="form-input" accept="image/*">
-                    <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.5rem;">
-                        Upload a new profile picture (JPG, PNG, max 2MB)
-                    </div>
-                </div>
-                
                 <div class="form-group">
-                    <label class="form-label" for="display_name">Display Name</label>
-                    <input type="text" id="display_name" name="display_name" class="form-input" value="{{ profile.display_name }}" required>
-                </div>
-                
-                <div class="form-group">
-                    <label class="form-label" for="username">Username</label>
-                    <input type="text" id="username" name="username" class="form-input" value="{{ profile.username }}" required>
-                    <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.5rem;">
-                        Your unique username (cannot be changed)
-                    </div>
-                </div>
-                
-                <div class="form-group">
-                    <label class="form-label" for="email">Email</label>
-                    <input type="email" id="email" name="email" class="form-input" value="{{ profile.email }}" required>
-                </div>
-                
-                <div class="form-group">
-                    <label class="form-label" for="bio">Bio</label>
-                    <textarea id="bio" name="bio" class="form-input form-textarea" placeholder="Tell others about yourself...">{{ profile.bio }}</textarea>
-                    <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.5rem;">
-                        A brief description about yourself (max 500 characters)
-                    </div>
+                    <label class="form-label" for="author_name">Display Name</label>
+                    <input type="text" id="author_name" name="author_name" class="form-input" value="{{ author.author_name }}" required>
                 </div>
                 
                 <div class="form-group">
                     <label class="form-label" for="github">GitHub URL</label>
-                    <input type="url" id="github" name="github" class="form-input" value="{{ profile.github }}" placeholder="https://github.com/yourusername">
+                    <input type="url" id="github" name="github" class="form-input" value="{{ author.github }}" placeholder="https://github.com/yourusername">
                 </div>
                 
                 <div class="form-group">
-                    <label class="form-label" for="website">Website</label>
-                    <input type="url" id="website" name="website" class="form-input" value="{{ profile.website }}" placeholder="https://yourwebsite.com">
-                </div>
-                
-                <div class="form-group">
-                    <label class="form-label" for="location">Location</label>
-                    <input type="text" id="location" name="location" class="form-input" value="{{ profile.location }}" placeholder="City, Country">
-                </div>
-                
-                <!-- Privacy Settings -->
-                <div style="border-top: 1px solid var(--border-gray); padding-top: 2rem; margin-top: 2rem;">
-                    <h3 style="margin-bottom: 1.5rem; color: var(--text-dark);">Privacy Settings</h3>
-                    
-                    <div style="margin-bottom: 1.5rem;">
-                        <label style="display: flex; align-items: center; gap: 0.5rem; font-weight: 500;">
-                            <input type="checkbox" name="profile_public" {% if profile.profile_public %}checked{% endif %}>
-                            Make profile publicly visible
-                        </label>
-                        <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.5rem; margin-left: 1.5rem;">
-                            Allow others to find and view your profile
-                        </div>
-                    </div>
-                    
-                    <div style="margin-bottom: 1.5rem;">
-                        <label style="display: flex; align-items: center; gap: 0.5rem; font-weight: 500;">
-                            <input type="checkbox" name="show_email" {% if profile.show_email %}checked{% endif %}>
-                            Show email address on profile
-                        </label>
-                        <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.5rem; margin-left: 1.5rem;">
-                            Display your email address publicly on your profile
-                        </div>
-                    </div>
-                    
-                    <div style="margin-bottom: 1.5rem;">
-                        <label style="display: flex; align-items: center; gap: 0.5rem; font-weight: 500;">
-                            <input type="checkbox" name="auto_accept_follows" {% if profile.auto_accept_follows %}checked{% endif %}>
-                            Automatically accept follow requests
-                        </label>
-                        <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.5rem; margin-left: 1.5rem;">
-                            Automatically approve follow requests without manual review
-                        </div>
+                    <label class="form-label" for="profile_image">Profile Image URL</label>
+                    <input type="url" id="profile_image" name="profile_image" class="form-input" value="{{ author.profile_image }}" placeholder="https://example.com/image.jpg">
+                    <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.5rem;">
+                        Enter a URL to your profile image
                     </div>
                 </div>
                 
                 <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 2rem;">
-                    <a href="{% url 'profile' %}" class="btn btn-secondary">Cancel</a>
-                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                    <a href="{% url 'profile' author.id %}" class="btn btn-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary" id="saveBtn">Save Changes</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
+
+<script>
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+
+document.getElementById('editProfileForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  
+  const saveBtn = document.getElementById('saveBtn');
+  saveBtn.disabled = true;
+  saveBtn.textContent = 'Saving...';
+  
+  const formData = {
+    author_name: document.getElementById('author_name').value,
+    github: document.getElementById('github').value || '',
+    profile_image: document.getElementById('profile_image').value || ''
+  };
+  
+  const csrftoken = getCookie('csrftoken');
+  
+  fetch('/api/authors/{{ author.id }}/', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': csrftoken
+    },
+    body: JSON.stringify(formData)
+  })
+  .then(response => {
+    if (!response.ok) {
+      return response.json().then(data => {
+        throw new Error(data.message || 'Failed to update profile');
+      });
+    }
+    return response.json();
+  })
+  .then(data => {
+    alert('Profile updated successfully!');
+    window.location.href = '/authors/{{ author.id }}/profile/';
+  })
+  .catch(error => {
+    console.error('Error:', error);
+    alert('Failed to update profile: ' + error.message);
+    saveBtn.disabled = false;
+    saveBtn.textContent = 'Save Changes';
+  });
+});
+</script>
 {% endblock %}

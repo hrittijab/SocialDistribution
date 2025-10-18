@@ -1,4 +1,7 @@
-from .models import Post, Following, Entry
+"""
+Responses taken from ChatGPT: view all comments doesnt work after the latest pull
+"""
+from .models import Post, Following
 
 def get_visible_entries(viewer, owner):
     """
@@ -8,10 +11,10 @@ def get_visible_entries(viewer, owner):
     - Deleted hidden from everyone except admin
     """
     if viewer is None or not viewer.is_authenticated:
-        return owner.entries.filter(visibility=Entry.PUBLIC)
+        return owner.posts.filter(visibility=Post.PUBLIC)
 
     if hasattr(viewer, "author") and viewer.author == owner:
-        return owner.entries.exclude(visibility=Entry.DELETED)
+        return owner.posts.exclude(visibility=Post.DELETED)
 
     me = getattr(viewer, "author", None)
 
@@ -20,11 +23,11 @@ def get_visible_entries(viewer, owner):
 
     if follows and followed_by:
         # friends see all except deleted
-        return owner.entries.exclude(visibility=Entry.DELETED)
+        return owner.posts.exclude(visibility=Post.DELETED)
 
     if follows:
         # followers see public + unlisted
-        return owner.entries.filter(visibility__in=[Entry.PUBLIC, Entry.UNLISTED])
+        return owner.posts.filter(visibility__in=[Post.PUBLIC, Post.UNLISTED])
 
     # everyone else: only public
-    return owner.entries.filter(visibility=Entry.PUBLIC)
+    return owner.posts.filter(visibility=Post.PUBLIC)
