@@ -284,39 +284,14 @@ def followReqs(request):
     rejected_count = follow_requests.filter(status='rejected').count()
     
     return render(request, "follow_requests.html", {
-        'follow_requests': follow_requests,
-        'pending_count': pending_count,
-        'accepted_count': accepted_count,
-        'rejected_count': rejected_count,
-    # Show
-    return render(request, "shared.html", {
-        "post": entry,
-        "author": author,
-        "is_shared": True
-    })
+    'follow_requests': follow_requests,
+    'pending_count': pending_count,
+    'accepted_count': accepted_count,
+    'rejected_count': rejected_count,
 
+})
 
 # Following views and Django rest framework API views
-@login_required
-def followReqs(request):
-    if not hasattr(request.user, 'author'):
-        messages.error(request, 'You need to create an author profile first')
-        return redirect('home')
-    
-    follow_requests = Following.objects.filter(
-        followee=request.user.author
-    ).select_related('follower').order_by('-created_at')
-    
-    pending_count = follow_requests.filter(status='pending').count()
-    accepted_count = follow_requests.filter(status='accepted').count()
-    rejected_count = follow_requests.filter(status='rejected').count()
-    
-    return render(request, "follow_requests.html", {
-        'follow_requests': follow_requests,
-        'pending_count': pending_count,
-        'accepted_count': accepted_count,
-        'rejected_count': rejected_count,
-    })
 
 @login_required
 def add_comment_view(request, author_id, post_id):
@@ -783,16 +758,7 @@ def author_public_profile(request, author_id):
     for p in posts:
         p.comments_count = p.comments.count()
         p.likes_count = p.likes.count()
-
-    # followers_count = Following.objects.filter(followee=author, status='accepted').count()
-    # following_count = Following.objects.filter(follower=author, status='accepted').count()
-
-    # follow_status = None
-    # if request.user.is_authenticated and hasattr(request.user, 'author'):
-    #     rel = Following.objects.filter(follower=request.user.author, followee=author).first()
-    #     if rel:
-    #         follow_status = rel.status
-
+        
     return render(request, 'profile.html', {
         'profile_author': author,   
         'posts': posts,
