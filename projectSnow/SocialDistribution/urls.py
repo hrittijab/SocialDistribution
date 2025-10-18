@@ -22,7 +22,6 @@ urlpatterns = [
     path('authors/<uuid:author_id>/posts/<uuid:post_id>/edit/', views.entry_edit_view, name='entry-edit'),
     path('authors/<uuid:author_id>/posts/<uuid:post_id>/comment/', views.add_comment_view, name='add-comment'),
     path('entry/<uuid:author_id>/<uuid:post_id>/', views.share_view, name='share'),
-
     # ========== Follow Request / Following ==========
     path("follow/requests/", views.followReqs, name="followReqs"),
     path("follow-requests/<int:pk>/accept/", views.accept_follow_request, name="accept-follow"),
