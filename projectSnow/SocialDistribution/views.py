@@ -351,7 +351,12 @@ class AuthorDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Author.objects.all()
     serializer_class = AuthorSerializer
 
-
+'''
+    PostListCreateView:
+    - Ensures all post creation and retrieval is scoped to a specific author.
+    - Prevents corss-author data leaks by always filtering through the URL's author_id.
+    - Centralizes author-post ownership logic to maintain consistent behaviour.
+'''
 class PostListCreateView(generics.ListCreateAPIView):
     serializer_class = PostSerializer
 
@@ -363,7 +368,12 @@ class PostListCreateView(generics.ListCreateAPIView):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         serializer.save(author=author)
 
-
+'''
+    PostDetailView:
+    Provides controlled access to individual posts while preserving data integrity.
+    Implements soft-deletion for regular users to keep references valid, 
+    while allowing superusers to fully remove posts when required.
+'''
 class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = PostSerializer
 
@@ -443,6 +453,8 @@ class LikeCreateView(generics.CreateAPIView):
             serializer.save(author=author, comment=comment)
         else:
             raise ValueError("Must specify either post_id or comment_id")
+        
+
 # Following API views
 class FollowingListView(generics.ListCreateAPIView):
     queryset = Following.objects.all()
