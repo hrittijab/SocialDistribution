@@ -273,7 +273,7 @@ def author_public_profile(request, author_id):
 class AuthorWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Author
-        fields = ["author_name", "github", "profile_image"]
+        fields = ["author_name","description", "github", "profile_image"]
         extra_kwargs = {
             "github": {"required": False, "allow_null": True, "allow_blank": True},
             "profile_image": {"required": False, "allow_null": True, "allow_blank": True},

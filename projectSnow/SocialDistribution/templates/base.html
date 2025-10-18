@@ -15,18 +15,22 @@
             <nav>
                 <ul class="nav-links">
                     {% if user.is_authenticated %}
-                    <li><a href="{% url 'stream' %}">Stream</a></li>
-                    <li><a href="{% url 'authors-list' %}">Authors</a></li>
-                    <li><a href="{% url 'entry-create' %}">Create Post</a></li>
-                    {% if user.author %}
-                    <li><a href="{% url 'profile' user.author.id %}">Profile</a></li>
-                    {% endif %}
-                    <li><a href="{% url 'logout' %}">Logout</a></li>
+                        <li><a href="{% url 'stream' %}">Stream</a></li>
+                        <li><a href="{% url 'authors-list' %}">Authors</a></li>
+                        <li><a href="{% url 'entry-create' %}">Create Post</a></li>
+
+                        {% if user.author %}
+                        <li><a href="{% url 'profile' user.author.id %}">Profile</a></li>
+                        {% else %}
+                        <li><a href="{% url 'login' %}">Profile</a></li>
+                        {% endif %}
+
+                        <li><a href="{% url 'logout' %}">Logout</a></li>
                     {% else %}
-                    <li><a href="{% url 'login' %}">Login</a></li>
-                    <li><a href="{% url 'signup' %}">Sign Up</a></li>
+                        <li><a href="{% url 'login' %}">Login</a></li>
+                        <li><a href="{% url 'signup' %}">Sign Up</a></li>
                     {% endif %}
-                </ul>
+                    </ul>
             </nav>
         </div>
     </header>

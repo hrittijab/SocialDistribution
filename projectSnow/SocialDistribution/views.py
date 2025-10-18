@@ -15,10 +15,10 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from django.http import JsonResponse
 from .models import Author, Post, Comment, Like, Following
-from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer, CommentsSerializer, LikesSerializer
+from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer, CommentsSerializer, LikesSerializer, AuthorWriteSerializer
 from .visibility_utils import get_visible_entries
 from django import forms
-
+from django.core.exceptions import ObjectDoesNotExist
 
 # ========== Authentication Views ==========
 
@@ -136,8 +136,9 @@ def stream_view(request):
 def profile_view(request, author_id):
     """Render author profile page"""
     author = get_object_or_404(Author, pk=author_id)
+
     if request.user.is_superuser:
-        posts = Post.objects.filter(author=author).order_by('-published')
+        posts = Post.objects.filter(author=author, ).order_by('-published')
     else:
         posts = Post.objects.filter(author=author).exclude(visibility="DELETED").order_by('-published')
     
@@ -145,32 +146,35 @@ def profile_view(request, author_id):
     for post in posts:
         post.comments_count = post.comments.count()
         post.likes_count = post.likes.count()
+
+    # safe user check
+    me = None
+    if request.user.is_authenticated:
+        try:
+            me = request.user.author  # may not exist for legacy users
+        except ObjectDoesNotExist:
+            me = None
+
+    is_own_profile = bool(me and me.id == author.id)
+
     
     follow_status = None
-    if request.user.is_authenticated and hasattr(request.user, 'author'):
-        following = Following.objects.filter(
-            follower=request.user.author,
-            followee=author
-        ).first()
-        if following:
-            follow_status = following.status
-    
-    followers_count = Following.objects.filter(
-        followee=author,
-        status='accepted'
-    ).count()
-    
-    following_count = Following.objects.filter(
-        follower=author,
-        status='accepted'
-    ).count()
+    if me:
+        rel = Following.objects.filter(follower=me, followee=author).first()
+        if rel:
+            follow_status = rel.status
+
+    followers_count = Following.objects.filter(followee=author, status='accepted').count()
+    following_count = Following.objects.filter(follower=author, status='accepted').count()
     
     return render(request, 'profile.html', {
-        'author': author,
+        'profile_author': author,
         'posts': posts,
         'follow_status': follow_status,
         'followers_count': followers_count,
-        'following_count': following_count
+        'following_count': following_count,
+        'is_own_profile': is_own_profile,  
+
     })
 
 
@@ -690,8 +694,17 @@ def author_public_profile(request, author_id):
         p.comments_count = p.comments.count()
         p.likes_count = p.likes.count()
 
+    # followers_count = Following.objects.filter(followee=author, status='accepted').count()
+    # following_count = Following.objects.filter(follower=author, status='accepted').count()
+
+    # follow_status = None
+    # if request.user.is_authenticated and hasattr(request.user, 'author'):
+    #     rel = Following.objects.filter(follower=request.user.author, followee=author).first()
+    #     if rel:
+    #         follow_status = rel.status
+
     return render(request, 'profile.html', {
-        'author': author,   
+        'profile_author': author,   
         'posts': posts,
         'follow_status': None, 
         'followers_count': None,
@@ -727,12 +740,27 @@ def profile_update_view(request):
     return render(request, "profile_edit.html", {"form": form})
 
 
+
+
 class AuthorDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Author.objects.all()
-    serializer_class = AuthorSerializer  
+    serializer_class = AuthorSerializer  # GET uses the read serializer
 
     def get_serializer_class(self):
+        # Use the write serializer for PUT/PATCH so description is accepted
         if self.request.method in ["PUT", "PATCH"]:
-            from .serializers import AuthorWriteSerializer
             return AuthorWriteSerializer
         return super().get_serializer_class()
+
+    def update(self, request, *args, **kwargs):
+        partial = self.request.method == "PATCH"
+        instance = self.get_object()
+        # ignore nulls so blanks don’t wipe values unless you intend to
+        data = {k: v for k, v in request.data.items() if v is not None}
+        ser = AuthorWriteSerializer(instance, data=data, partial=partial)
+        ser.is_valid(raise_exception=True)
+        self.perform_update(ser)
+        # Return the read format (it doesn’t include description; that’s fine)
+        return Response(AuthorSerializer(instance).data)
+
+
