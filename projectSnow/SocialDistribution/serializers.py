@@ -259,20 +259,6 @@ class LikesSerializer(serializers.Serializer):
         }
 
 
-def author_public_profile(request, author_id):
-
-    author = get_object_or_404(Author, pk=author_id)
-    posts = Post.objects.filter(author=author, visibility=Post.PUBLIC).order_by('-published')
-    
-    for p in posts:
-        p.comments_count = p.comments.count()
-        p.likes_count = p.likes.count()
-    return render(request, 'profile.html', {
-        'profile_author': author,
-        'posts': posts,
-        'follow_status': None, 'followers_count': None, 'following_count': None,
-    })
-
 class AuthorWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Author
