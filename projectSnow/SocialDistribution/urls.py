@@ -1,3 +1,4 @@
+
 from django.urls import path
 from . import views
 
@@ -21,14 +22,6 @@ urlpatterns = [
     path('authors/<uuid:author_id>/posts/<uuid:post_id>/edit/', views.entry_edit_view, name='entry-edit'),
     path('authors/<uuid:author_id>/posts/<uuid:post_id>/comment/', views.add_comment_view, name='add-comment'),
 
-    # Delete Post (your feature)
-    path(
-        "authors/<uuid:author_id>/entries/<uuid:post_id>/delete/",
-        views.entry_delete_view,
-        name="entry-delete",
-    ),
-
-
     # ========== Follow Request / Following ==========
     
 
@@ -37,31 +30,31 @@ urlpatterns = [
     path('api/authors/', views.AuthorListView.as_view(), name='authors-api'),
     path('api/authors/<uuid:pk>/', views.AuthorDetailView.as_view(), name='author-detail-api'),
 
-    # Posts / Entries
-    path('api/authors/<uuid:author_id>/posts/', views.PostListCreateView.as_view(), name='posts-list-api'),
-    path('api/authors/<uuid:author_id>/posts/<uuid:pk>/', views.PostDetailView.as_view(), name='posts-detail-api'),
-    path('api/authors/<uuid:author_id>/entries/', views.VisibleEntriesView.as_view(), name='visible-entries-api'),
+    # Entries (spec-compliant)
+    path('api/authors/<uuid:author_id>/entries/', views.PostListCreateView.as_view(), name='entries-list-api'),
+    path('api/authors/<uuid:author_id>/entries/<uuid:pk>/', views.PostDetailView.as_view(), name='entries-detail-api'),
 
-    # Comments
-    path('api/authors/<uuid:author_id>/posts/<uuid:post_id>/comments/', views.CommentListView.as_view(), name='comments-list-api'),
-    path('api/authors/<uuid:author_id>/posts/<uuid:post_id>/comments/create/', views.CommentCreateView.as_view(), name='comment-create-api'),
-    path('api/posts/<uuid:post_id>/comments/', views.CommentListView.as_view(), name='post-comments-api'),
+    # Comments (spec-compliant with "entries")
+    path('api/authors/<uuid:author_id>/entries/<uuid:post_id>/comments/', views.CommentListView.as_view(), name='entry-comments-list-api'),
+    path('api/authors/<uuid:author_id>/entries/<uuid:post_id>/comments/<str:comment_fqid>/likes/', views.comment_likes_api, name='comment-likes-api'),
+    
+    # Local/custom comment endpoints
     path('api/comments/create/', views.create_comment_api, name='create-comment-api'),
     path('api/comments/<uuid:comment_id>/delete/', views.delete_comment_api, name='delete-comment-api'),
+    path('api/comments/<uuid:comment_id>/like/', views.like_comment_api, name='like-comment-api'),
 
-    # Likes
-    path('api/authors/<uuid:author_id>/posts/<uuid:post_id>/likes/', views.PostLikesView.as_view(), name='post-likes-api'),
+    # Likes (spec-compliant with "entries")
+    path('api/authors/<uuid:author_id>/entries/<uuid:post_id>/likes/', views.PostLikesView.as_view(), name='entry-likes-api'),
+    
+    # Local/custom like endpoints
     path('api/authors/<uuid:author_id>/liked/create/', views.LikeCreateView.as_view(), name='like-create-api'),
     path('api/likes/', views.like_post_api, name='like-post-api'),
 
     # Following API
-        path("follow/requests/", views.followReqs, name="followReqs"),
-      path("api/follow/", views.follow_author_api, name="follow-author-api"),
-
-    # actions for the buttons in your JS:
-    # Follow request actions
+    path("follow/requests/", views.followReqs, name="followReqs"),
+    path("api/follow/", views.follow_author_api, name="follow-author-api"),
     path("follow-requests/<int:pk>/accept/", views.accept_follow_request, name="accept-follow"),
     path("follow-requests/<int:pk>/reject/", views.reject_follow_request, name="reject-follow"),
-path("follow-requests/<int:pk>/unfollow/", views.unfollow, name="unfollow-follow"),
+    path("follow-requests/<int:pk>/unfollow/", views.unfollow, name="unfollow-follow"),
     
 ]

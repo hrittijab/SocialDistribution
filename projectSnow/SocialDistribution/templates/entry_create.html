@@ -1,3 +1,7 @@
+<!--
+Responses taken from ChatGPT: check that the front end is talking to the apis and remove/edit duplications
+
+-->
 {% extends "base.html" %}
 
 {% block title %}Create Post - Social Distribution{% endblock %}
@@ -9,7 +13,7 @@
             <h2 class="card-title">Create New Post</h2>
         </div>
         <div class="card-body">
-            <form method="post" enctype="multipart/form-data">
+            <form id="createPostForm" enctype="multipart/form-data">
                 {% csrf_token %}
                 
                 <div class="form-group">
@@ -53,10 +57,74 @@
                 
                 <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 2rem;">
                     <a href="{% url 'stream' %}" class="btn btn-secondary">Cancel</a>
-                    <button type="submit" class="btn btn-primary">Publish Post</button>
+                    <button type="submit" class="btn btn-primary" id="submitBtn">Publish Post</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
+
+<script>
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+
+document.getElementById('createPostForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  
+  const submitBtn = document.getElementById('submitBtn');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Publishing...';
+  
+  const formData = new FormData();
+  formData.append('title', document.getElementById('title').value);
+  formData.append('content', document.getElementById('content').value);
+  formData.append('content_type', document.getElementById('content_type').value);
+  formData.append('visibility', document.getElementById('visibility').value);
+  
+  const imageFile = document.getElementById('image').files[0];
+  if (imageFile) {
+    formData.append('image', imageFile);
+  }
+  
+  const csrftoken = getCookie('csrftoken');
+  
+  fetch('/api/authors/{{ user.author.id }}/entries/', {
+    method: 'POST',
+    headers: {
+      'X-CSRFToken': csrftoken
+    },
+    body: formData
+  })
+  .then(response => {
+    if (!response.ok) {
+      return response.json().then(data => {
+        throw new Error(data.message || 'Failed to create post');
+      });
+    }
+    return response.json();
+  })
+  .then(data => {
+    alert('Post created successfully!');
+    window.location.href = '/stream/';
+  })
+  .catch(error => {
+    console.error('Error:', error);
+    alert('Failed to create post: ' + error.message);
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Publish Post';
+  });
+});
+</script>
 {% endblock %}
