@@ -52,6 +52,63 @@
       {% endif %}
     </div>
 
+    <!-- Interaction Stats -->
+    <div style="background: var(--white); padding: 1rem 2rem; border-top: 1px solid var(--border-gray); display: flex; justify-content: space-between; align-items: center;">
+      <div style="display: flex; gap: 1.5rem; align-items: center;">
+        <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--text-muted);">
+          <span>{{ post.likes_count }} like{{ post.likes_count|pluralize }}</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--text-muted);">
+          <span>{{ post.comments_count }} comment{{ post.comments_count|pluralize }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Comments Section -->
+    {% if comments %}
+    <div style="background: var(--white); border-top: 1px solid var(--border-gray);">
+      <div style="padding: 1rem 2rem; border-bottom: 1px solid var(--border-gray);">
+        <h4 style="margin: 0; color: var(--text-dark); font-size: 1rem;">Comments</h4>
+      </div>
+      
+      <div style="max-height: 400px; overflow-y: auto;">
+        {% for comment in comments %}
+        <div style="padding: 1rem 2rem; border-bottom: 1px solid var(--light-gray);">
+          <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
+            {% if comment.author.profile_image %}
+              <img src="{{ comment.author.profile_image }}" alt="{{ comment.author.author_name }}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;">
+            {% else %}
+              <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--light-blue); display: flex; align-items: center; justify-content: center; font-size: 0.8rem; color: var(--primary-blue);">
+                {{ comment.author.author_name|slice:":2"|upper }}
+              </div>
+            {% endif %}
+            <div>
+              <div style="font-weight: 500; color: var(--text-dark); font-size: 0.9rem;">{{ comment.author.author_name }}</div>
+              <div style="color: var(--text-muted); font-size: 0.8rem;">{{ comment.published|timesince }} ago</div>
+            </div>
+          </div>
+          
+          <div style="color: var(--text-color); line-height: 1.5; margin-left: 2.75rem;">
+            {% if comment.content_type == "text/markdown" %}
+              {{ comment.comment|safe }}
+            {% else %}
+              {{ comment.comment }}
+            {% endif %}
+          </div>
+          
+          {% if comment.likes.count > 0 %}
+          <div style="margin-left: 2.75rem; margin-top: 0.5rem;">
+            <span style="color: var(--text-muted); font-size: 0.8rem;">
+              ❤️ {{ comment.likes.count }} like{{ comment.likes.count|pluralize }}
+            </span>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
     <!-- Notice -->
     <div style="background: var(--light-blue); padding: 1rem; border-top: 1px solid var(--border-gray); text-align: center;">
       <p style="margin: 0; color: var(--text-muted); font-size: 0.875rem;">
