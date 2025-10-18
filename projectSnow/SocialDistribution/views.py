@@ -103,7 +103,14 @@ def stream_view(request):
     if filter_type == "public":
         posts = posts.filter(visibility="PUBLIC")
     elif filter_type == "friends":
-        posts = posts.filter(visibility="FRIENDS")
+        # posts = posts.filter(visibility="FRIENDS")
+
+        friends_posts = Post.objects.none()
+        for author in Author.objects.exclude(id=viewer.id):
+            visible_posts = get_visible_entries(request.user, author).filter(visibility=Post.FRIENDS)
+            friends_posts |= visible_posts
+        posts = friends_posts
+        
     elif filter_type == "images":
         posts = posts.filter(image__isnull=False).exclude(image="")
 
@@ -351,7 +358,12 @@ class AuthorDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Author.objects.all()
     serializer_class = AuthorSerializer
 
-
+'''
+    PostListCreateView:
+    - Ensures all post creation and retrieval is scoped to a specific author.
+    - Prevents corss-author data leaks by always filtering through the URL's author_id.
+    - Centralizes author-post ownership logic to maintain consistent behaviour.
+'''
 class PostListCreateView(generics.ListCreateAPIView):
     serializer_class = PostSerializer
 
@@ -363,7 +375,12 @@ class PostListCreateView(generics.ListCreateAPIView):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         serializer.save(author=author)
 
-
+'''
+    PostDetailView:
+    Provides controlled access to individual posts while preserving data integrity.
+    Implements soft-deletion for regular users to keep references valid, 
+    while allowing superusers to fully remove posts when required.
+'''
 class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = PostSerializer
 
@@ -443,6 +460,8 @@ class LikeCreateView(generics.CreateAPIView):
             serializer.save(author=author, comment=comment)
         else:
             raise ValueError("Must specify either post_id or comment_id")
+        
+
 # Following API views
 class FollowingListView(generics.ListCreateAPIView):
     queryset = Following.objects.all()

@@ -163,7 +163,7 @@ class LikeSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = Like
-        fields = ['type', 'id', 'author', 'published', 'object']
+        fields = ['id', 'author', 'published', 'post', 'comment']
         read_only_fields = ['id', 'published']
     
     def to_representation(self, instance):
