@@ -244,10 +244,16 @@ def share_view(request, author_id, post_id):
     if entry.visibility not in [Post.PUBLIC, Post.UNLISTED]:
         return render(request, "404.html", status=404)
     
+    # Get comments and likes for the shared post
+    comments = entry.comments.all().order_by("-published").prefetch_related('likes')
+    entry.comments_count = comments.count()
+    entry.likes_count = entry.likes.count()
+    
     # Show shared post page
     return render(request, "shared.html", {
         "post": entry,
         "author": author,
+        "comments": comments,
         "is_shared": True
     })
 
