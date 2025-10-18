@@ -94,27 +94,32 @@ def stream_view(request):
     filter_type = request.GET.get("filter", "all")
 
     if request.user.is_superuser:
-        posts = Post.objects.all()
+        posts = Post.objects.all().exclude(visibility=Post.DELETED)
+
     else:
-        my_posts = Post.objects.filter(author=viewer).exclude(visibility="DELETED")
-        public_posts = Post.objects.filter(visibility="PUBLIC").exclude(author=viewer).exclude(visibility="DELETED")
-        posts = (my_posts | public_posts).distinct()
+        posts = Post.objects.none()
+        my_posts = Post.objects.filter(author=viewer).exclude(visibility=Post.DELETED)
+        posts |= my_posts
 
-    if filter_type == "public":
-        posts = posts.filter(visibility="PUBLIC")
-    elif filter_type == "friends":
-        # posts = posts.filter(visibility="FRIENDS")
+        if filter_type == "public":
+            posts |= Post.objects.filter(visibility=Post.PUBLIC)
 
-        friends_posts = Post.objects.none()
-        for author in Author.objects.exclude(id=viewer.id):
-            visible_posts = get_visible_entries(request.user, author).filter(visibility=Post.FRIENDS)
-            friends_posts |= visible_posts
-        posts = friends_posts
-        
-    elif filter_type == "images":
-        posts = posts.filter(image__isnull=False).exclude(image="")
+        elif filter_type == "friends":
+            for author in Author.objects.exclude(id=viewer.id):
+                visible_posts = get_visible_entries(request.user, author).filter(visibility=Post.FRIENDS)
+                posts |= visible_posts
 
-    posts = posts.order_by("-published")
+        elif filter_type == "images":
+            posts |= Post.objects.filter(
+                author=viewer,
+                image__isnull=False
+            ).exclude(image="")
+
+        else: 
+            for author in Author.objects.exclude(id=viewer.id):
+                visible_posts = get_visible_entries(request.user, author)
+                posts |= visible_posts
+    posts = posts.exclude(visibility=Post.DELETED).order_by("-published").distinct()
 
     for post in posts:
         post.comments_count = post.comments.count()
