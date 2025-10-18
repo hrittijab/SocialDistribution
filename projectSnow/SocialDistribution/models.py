@@ -2,7 +2,7 @@ from django.db import models
 from django.contrib.auth.models import User
 import uuid
 from datetime import datetime
-
+from django.utils import timezone
 '''
     Author Model:
     Represents a user profile within the network.
@@ -20,6 +20,7 @@ class Author(models.Model):
     node_url = models.URLField(default="http://127.0.0.1:8000")
     github = models.URLField(blank=True, null=True)
     profile_image = models.URLField(blank=True, null=True)
+    description = models.TextField(blank=True, null=True)
 
     def get_url(self):
         return f"{self.node_url}/api/authors/{self.id}"
@@ -72,7 +73,7 @@ class Post(models.Model):
     content = models.TextField(blank=True)
     content_type = models.CharField(max_length=50, choices=CONTENT_TYPE_CHOICES, default='text/plain')
     visibility = models.CharField(max_length=10, choices=VISIBILITY_CHOICES, default=PUBLIC)
-    published = models.DateTimeField("published", default=datetime.now())
+    published = models.DateTimeField("published", default=timezone.now)
     image = models.ImageField(upload_to="post_img", blank=True, null=True)
 
     class Meta:

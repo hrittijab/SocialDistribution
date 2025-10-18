@@ -13,8 +13,10 @@ urlpatterns = [
     # ========== Frontend / Template URLs ==========
     path('stream/', views.stream_view, name='stream'),
     path('authors/list/', views.authors_list_view, name='authors-list'),
-    path('me/profile/', views.profile_view, name='me-profile'),
+    path('profile/', views.profile_view, name='me-profile'),
     path('profile/edit/', views.profile_edit_view, name='profile-edit'),
+    path("profile/edit/", views.profile_update_view, name="profile-edit"),
+
 
     # Entries / Posts
     path('entries/create/', views.entry_create_view, name='entry-create'),

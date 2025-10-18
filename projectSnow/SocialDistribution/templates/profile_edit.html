@@ -23,12 +23,12 @@ Responses taken from ChatGPT: check that the front end is talking to the apis an
                 
                 <div class="form-group">
                     <label class="form-label" for="github">GitHub URL</label>
-                    <input type="url" id="github" name="github" class="form-input" value="{{ author.github }}" placeholder="https://github.com/yourusername">
+                    <input type="url" id="github" name="github" class="form-input" value="{{ author.github|default_if_none:'' }}" placeholder="https://github.com/yourusername">  
                 </div>
                 
                 <div class="form-group">
                     <label class="form-label" for="profile_image">Profile Image URL</label>
-                    <input type="url" id="profile_image" name="profile_image" class="form-input" value="{{ author.profile_image }}" placeholder="https://example.com/image.jpg">
+                    <input type="url" id="profile_image" name="profile_image" class="form-input" value="{{ author.profile_image|default_if_none:'' }}" placeholder="https://example.com/image.jpg">
                     <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.5rem;">
                         Enter a URL to your profile image
                     </div>
@@ -44,62 +44,55 @@ Responses taken from ChatGPT: check that the front end is talking to the apis an
 </div>
 
 <script>
-function getCookie(name) {
-  let cookieValue = null;
-  if (document.cookie && document.cookie !== '') {
-    const cookies = document.cookie.split(';');
-    for (let i = 0; i < cookies.length; i++) {
-      const cookie = cookies[i].trim();
-      if (cookie.substring(0, name.length + 1) === (name + '=')) {
-        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-        break;
-      }
+function getCookie(name){
+  let v=null;
+  if(document.cookie){
+    for(const c of document.cookie.split(';')){
+      const t=c.trim();
+      if(t.startsWith(name+'=')){ v=decodeURIComponent(t.slice(name.length+1)); break; }
     }
   }
-  return cookieValue;
+  return v;
 }
 
-document.getElementById('editProfileForm').addEventListener('submit', function(e) {
+document.getElementById('editProfileForm').addEventListener('submit', async function(e){
   e.preventDefault();
-  
+
   const saveBtn = document.getElementById('saveBtn');
   saveBtn.disabled = true;
   saveBtn.textContent = 'Saving...';
-  
-  const formData = {
-    author_name: document.getElementById('author_name').value,
-    github: document.getElementById('github').value || '',
-    profile_image: document.getElementById('profile_image').value || ''
-  };
-  
-  const csrftoken = getCookie('csrftoken');
-  
-  fetch('/api/authors/{{ author.id }}/', {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-CSRFToken': csrftoken
-    },
-    body: JSON.stringify(formData)
-  })
-  .then(response => {
-    if (!response.ok) {
-      return response.json().then(data => {
-        throw new Error(data.message || 'Failed to update profile');
-      });
+
+  try {
+    const resp = await fetch('/api/authors/{{ author.id }}/', {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      },
+      body: JSON.stringify({
+        author_name: document.getElementById('author_name').value,
+        github: document.getElementById('github').value || null,
+        profile_image: document.getElementById('profile_image').value || null,
+        description: document.getElementById('description').value || null
+      })
+    });
+
+    const ct = resp.headers.get('Content-Type') || '';
+    if (!resp.ok) {
+      const err = ct.includes('application/json') ? await resp.json() : {message:'Request failed'};
+      throw new Error(err.message || 'Failed to update profile');
     }
-    return response.json();
-  })
-  .then(data => {
+
     alert('Profile updated successfully!');
     window.location.href = '/authors/{{ author.id }}/profile/';
-  })
-  .catch(error => {
-    console.error('Error:', error);
-    alert('Failed to update profile: ' + error.message);
+  } catch (err) {
+    alert('Failed to update profile: ' + err.message);
     saveBtn.disabled = false;
     saveBtn.textContent = 'Save Changes';
-  });
+  }
 });
 </script>
+
+
 {% endblock %}

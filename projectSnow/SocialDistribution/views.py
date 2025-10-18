@@ -17,6 +17,7 @@ from django.http import JsonResponse
 from .models import Author, Post, Comment, Like, Following
 from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer, CommentsSerializer, LikesSerializer
 from .visibility_utils import get_visible_entries
+from django import forms
 
 
 # ========== Authentication Views ==========
@@ -683,6 +684,7 @@ def author_public_profile(request, author_id):
     for p in posts:
         p.comments_count = p.comments.count()
         p.likes_count = p.likes.count()
+
     return render(request, 'profile.html', {
         'author': author,   
         'posts': posts,
@@ -690,3 +692,42 @@ def author_public_profile(request, author_id):
         'followers_count': None,
         'following_count': None,
     })
+
+class AuthorForm(forms.ModelForm):
+    github = forms.URLField(required=False)
+    profile_image = forms.URLField(required=False)
+
+    class Meta:
+        model = Author
+        fields = ["author_name", "github", "profile_image"]
+
+
+
+@login_required
+def profile_update_view(request):
+    if not hasattr(request.user, "author"):
+        messages.error(request, "You need an author profile first.")
+        return redirect("home")
+
+    author = request.user.author
+    if request.method == "POST":
+        form = AuthorForm(request.POST, instance=author)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Profile updated.")
+            return redirect("profile", author_id=author.id) 
+    else:
+        form = AuthorForm(instance=author)
+
+    return render(request, "profile_edit.html", {"form": form})
+
+
+class AuthorDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Author.objects.all()
+    serializer_class = AuthorSerializer  
+
+    def get_serializer_class(self):
+        if self.request.method in ["PUT", "PATCH"]:
+            from .serializers import AuthorWriteSerializer
+            return AuthorWriteSerializer
+        return super().get_serializer_class()
