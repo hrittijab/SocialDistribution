@@ -1,5 +1,8 @@
 """
-Responses taken from ChatGPT: view all comments doesnt work after the latest pull
+The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
+"""
+"""
+The following written with completion assistance from Anysphere, Cursor: view all comments doesnt work after the latest pull
 """
 from .models import Post, Following
 

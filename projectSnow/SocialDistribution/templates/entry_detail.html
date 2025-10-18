@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 <!--
 Responses from ChatGPT: Help me connect frontend to backend
 Responses from ChatGPT: Seems like backend is not using API responses...edit to make sure that api responses are being used.
@@ -347,3 +348,352 @@ function likeComment(commentId) {
 }
 </script>
 {% endblock %}
+=======
+<!--
+The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
+-->
+<!--
+The following written with completion assistance from Anysphere, Cursor: Help me connect frontend to backend
+The following written with completion assistance from Anysphere, Cursor: Seems like backend is not using API responses...edit to make sure that api responses are being used.
+-->
+
+{% extends "base.html" %}
+
+{% block title %}{{ post.title }} - Social Distribution{% endblock %}
+
+{% block content %}
+<div style="max-width: 600px; margin: 2rem auto;">
+  <div class="card" style="padding: 0; overflow: hidden; margin-bottom: 2rem;">
+    <!-- Header Section -->
+    <div style="padding: 1rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color);">
+      <div style="display: flex; align-items: center; gap: 0.75rem;">
+        {% if post.author.profile_image %}
+          <img src="{{ post.author.profile_image }}" alt="{{ post.author.author_name }}" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover;">
+        {% else %}
+          <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--light-blue); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--primary-blue);">
+            {{ post.author.author_name|slice:":2"|upper }}
+          </div>
+        {% endif %}
+        <div>
+          <div><strong><a href="{% url 'profile' post.author.id %}" style="text-decoration: none; color: inherit;">{{ post.author.author_name }}</a></strong></div>
+          <div style="color: var(--text-muted); font-size: 0.875rem;">{{ post.published|timesince }} ago</div>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 0.5rem;">
+        <span class="status-tag status-{{ post.visibility|lower }}">{{ post.visibility }}</span>
+        {% if user.is_authenticated and user.author and user.author == post.author %}
+          <a href="{% url 'entry-edit' post.author.id post.id %}" style="background: var(--primary-blue); color: white; border: none; padding: 0.4rem 0.8rem; border-radius: 6px; cursor: pointer; font-weight: 500; text-decoration: none; display: inline-block; font-size: 0.9rem;">
+            Edit
+          </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Post Content Section -->
+    <div style="background: white; padding: 2rem;">
+      {% if post.image %}
+        <img src="{{ post.image.url }}" alt="Post image" style="max-width: 100%; max-height: 500px; width: auto; height: auto; object-fit: contain; margin-bottom: 1rem;">
+      {% endif %}
+
+      {% if post.title %}
+        <h3 style="margin: 0 0 1rem 0; color: var(--text-dark);">{{ post.title }}</h3>
+      {% endif %}
+
+      {% if post.content %}
+        <div style="color: var(--text-color); line-height: 1.6; text-align: left;">
+          {% if post.content_type == "text/markdown" or post.content_type == "text/html" %}
+            {{ post.content|safe }}
+          {% else %}
+            {{ post.content }}
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Like / Comment / Share -->
+    <div style="background: #f8f9fa; padding: 1rem; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--border-color);">
+      <button id="like-btn-{{ post.id }}" onclick="likePost('{{ post.id }}')" style="background: var(--primary-blue); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
+        Like
+      </button>
+
+      <form onsubmit="addComment(event, '{{ post.id }}', '{{ post.author.id }}')" style="flex: 1; margin: 0 1rem;">
+        {% csrf_token %}
+        <input type="text" name="comment" id="comment-{{ post.id }}" placeholder="Add a comment..." style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem;" required>
+      </form>
+
+      <button style="background: var(--primary-blue); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
+        Share
+      </button>
+    </div>
+
+    <div id="like-section-{{ post.id }}" style="padding: 0.5rem 1rem; background: white; border-top: 1px solid var(--border-color); {% if post.likes_count == 0 %}display: none;{% endif %}">
+      <strong style="color: var(--text-dark);"><span id="like-count-{{ post.id }}">{{ post.likes_count }}</span> <span id="like-text-{{ post.id }}">like{{ post.likes_count|pluralize }}</span></strong>
+    </div>
+
+    <!-- Comments Section -->
+    <div style="background: white; border-top: 1px solid var(--border-color);">
+      <div style="padding: 1rem;">
+        <h4 style="margin: 0 0 1rem 0; color: var(--text-dark);">Comments</h4>
+        <div id="comments-list-{{ post.id }}">
+        {% if comments %}
+          {% for comment in comments %}
+            <div id="comment-{{ comment.id }}" style="margin-bottom: 1rem; padding: 0.75rem; background: #f8f9fa; border-radius: 6px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                  <strong style="color: var(--text-dark);">{{ comment.author.author_name }}</strong>
+                  <span style="color: var(--text-muted); font-size: 0.8rem;">{{ comment.published|timesince }} ago</span>
+                  <span id="comment-like-info-{{ comment.id }}" style="color: #6b7280; font-size: 0.8rem; {% if comment.likes.count == 0 %}display: none;{% endif %}">• <span id="comment-like-count-{{ comment.id }}">{{ comment.likes.count }}</span> <span id="comment-like-text-{{ comment.id }}">like{{ comment.likes.count|pluralize }}</span></span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                  {% if user.is_authenticated %}
+                    <button id="like-comment-btn-{{ comment.id }}" onclick="likeComment('{{ comment.id }}')" style="background: var(--primary-blue); color: white; border: none; padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem; font-weight: 500;">
+                      Like
+                    </button>
+                  {% endif %}
+                  {% if user.is_authenticated and user.author and user.author == comment.author %}
+                    <button onclick="deleteComment('{{ comment.id }}')" style="background: var(--danger-red); color: white; border: none; padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem; font-weight: 500;">
+                      Delete
+                    </button>
+                  {% endif %}
+                </div>
+              </div>
+              <div style="color: var(--text-color);">{{ comment.comment }}</div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div id="no-comments-{{ post.id }}" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+            <p>No comments yet. Be the first to comment!</p>
+          </div>
+        {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function likePost(postId) {
+  const likeBtn = document.getElementById('like-btn-' + postId);
+  const likeSection = document.getElementById('like-section-' + postId);
+  const likeCount = document.getElementById('like-count-' + postId);
+  const likeText = document.getElementById('like-text-' + postId);
+  
+  const originalText = likeBtn.textContent;
+  likeBtn.disabled = true;
+  likeBtn.textContent = '...';
+  
+  fetch(`/api/likes/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': '{{ csrf_token }}'
+    },
+    body: JSON.stringify({ post_id: postId })
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.success) {
+      const count = data.like_count;
+      likeCount.textContent = count;
+      likeText.textContent = count === 1 ? 'like' : 'likes';
+      
+      if (count > 0) {
+        likeSection.style.display = 'block';
+      } else {
+        likeSection.style.display = 'none';
+      }
+      
+      if (data.action === 'liked') {
+        likeBtn.textContent = 'Unlike';
+        likeBtn.style.background = '#ef4444';
+      } else {
+        likeBtn.textContent = 'Like';
+        likeBtn.style.background = 'var(--primary-blue)';
+      }
+      likeBtn.disabled = false;
+    } else {
+      alert(data.message || 'Failed to like post');
+      likeBtn.textContent = originalText;
+      likeBtn.disabled = false;
+    }
+  })
+  .catch(error => {
+    console.error('Error:', error);
+    alert('Failed to like post');
+    likeBtn.textContent = originalText;
+    likeBtn.disabled = false;
+  });
+}
+
+function deleteComment(commentId) {
+  if (confirm('Are you sure you want to delete this comment?')) {
+    const commentElement = document.getElementById('comment-' + commentId);
+    
+    fetch(`/api/comments/${commentId}/delete/`, {
+      method: 'DELETE',
+      headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        commentElement.style.transition = 'opacity 0.3s';
+        commentElement.style.opacity = '0';
+        setTimeout(() => {
+          commentElement.remove();
+          
+          const commentsList = document.getElementById('comments-list-{{ post.id }}');
+          if (commentsList.children.length === 0) {
+            commentsList.innerHTML = '<div id="no-comments-{{ post.id }}" style="text-align: center; padding: 2rem; color: var(--text-muted);"><p>No comments yet. Be the first to comment!</p></div>';
+          }
+        }, 300);
+      } else {
+        alert(data.message || 'Failed to delete comment');
+      }
+    })
+    .catch(error => {
+      console.error('Error:', error);
+      alert('Failed to delete comment');
+    });
+  }
+}
+
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+
+function addComment(event, postId, authorId) {
+  event.preventDefault();
+  
+  const commentInput = document.getElementById('comment-' + postId);
+  const commentText = commentInput.value.trim();
+  
+  if (!commentText) {
+    alert('Please enter a comment');
+    return;
+  }
+  
+  const csrftoken = getCookie('csrftoken');
+  
+  fetch('/api/comments/create/', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': csrftoken
+    },
+    body: JSON.stringify({
+      post_id: postId,
+      comment: commentText
+    })
+  })
+  .then(response => {
+    if (!response.ok) {
+      return response.json().then(data => {
+        throw new Error(data.message || 'Failed to add comment');
+      });
+    }
+    return response.json();
+  })
+  .then(data => {
+    if (data.success) {
+      const commentsList = document.getElementById('comments-list-' + postId);
+      const noComments = document.getElementById('no-comments-' + postId);
+      
+      if (noComments) {
+        noComments.remove();
+      }
+      
+      const newCommentHTML = `
+        <div style="margin-bottom: 1rem; padding: 0.75rem; background: #f8f9fa; border-radius: 6px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <strong style="color: var(--text-dark);">${data.comment.author_name}</strong>
+              <span style="color: var(--text-muted); font-size: 0.8rem;">just now</span>
+              <span id="comment-like-info-${data.comment.id}" style="color: #6b7280; font-size: 0.8rem; display: none;">• <span id="comment-like-count-${data.comment.id}">0</span> <span id="comment-like-text-${data.comment.id}">likes</span></span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <button id="like-comment-btn-${data.comment.id}" onclick="likeComment('${data.comment.id}')" style="background: var(--primary-blue); color: white; border: none; padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem; font-weight: 500;">
+                Like
+              </button>
+              <button onclick="deleteComment('${data.comment.id}')" style="background: var(--danger-red); color: white; border: none; padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem; font-weight: 500;">
+                Delete
+              </button>
+            </div>
+          </div>
+          <div style="color: var(--text-color);">${data.comment.comment}</div>
+        </div>
+      `;
+      
+      commentsList.insertAdjacentHTML('afterbegin', newCommentHTML);
+      commentInput.value = '';
+    }
+  })
+  .catch(error => {
+    console.error('Error:', error);
+    alert('Failed to add comment: ' + error.message);
+  });
+}
+
+function likeComment(commentId) {
+  const likeBtn = document.getElementById('like-comment-btn-' + commentId);
+  const likeInfo = document.getElementById('comment-like-info-' + commentId);
+  const likeCount = document.getElementById('comment-like-count-' + commentId);
+  const likeText = document.getElementById('comment-like-text-' + commentId);
+  
+  if (!likeBtn) return;
+  
+  const originalText = likeBtn.textContent;
+  likeBtn.disabled = true;
+  likeBtn.textContent = '...';
+  
+  const csrftoken = getCookie('csrftoken');
+  
+  fetch(`/api/comments/${commentId}/like/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': csrftoken
+    }
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.success) {
+      const count = data.like_count;
+      likeCount.textContent = count;
+      likeText.textContent = count === 1 ? 'like' : 'likes';
+      
+      if (count > 0) {
+        likeInfo.style.display = 'inline';
+      } else {
+        likeInfo.style.display = 'none';
+      }
+      
+      likeBtn.textContent = 'Liked';
+      likeBtn.style.background = '#10b981';
+      likeBtn.disabled = true;
+    } else {
+      alert(data.message || 'Failed to like comment');
+      likeBtn.textContent = originalText;
+      likeBtn.disabled = false;
+    }
+  })
+  .catch(error => {
+    console.error('Error:', error);
+    alert('Failed to like comment: ' + error.message);
+    likeBtn.textContent = originalText;
+    likeBtn.disabled = false;
+  });
+}
+</script>
+{% endblock %}
+>>>>>>> Stashed changes

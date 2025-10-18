@@ -1,4 +1,6 @@
-
+"""
+The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
+"""
 from django.urls import path
 from . import views
 
