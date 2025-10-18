@@ -153,7 +153,7 @@ def profile_view(request, author_id):
     ).count()
     
     return render(request, 'profile.html', {
-        'profile_author': author,
+        'author': author,
         'posts': posts,
         'follow_status': follow_status,
         'followers_count': followers_count,
@@ -656,6 +656,18 @@ def comment_likes_api(request, author_id, post_id, comment_fqid):
         return JsonResponse({'error': str(e)}, status=500)
 
 
-         
+def author_public_profile(request, author_id):
+    
+    author = get_object_or_404(Author, pk=author_id)
+    posts = Post.objects.filter(author=author, visibility=Post.PUBLIC).order_by('-published')
 
-        
+    for p in posts:
+        p.comments_count = p.comments.count()
+        p.likes_count = p.likes.count()
+    return render(request, 'profile.html', {
+        'author': author,   
+        'posts': posts,
+        'follow_status': None, 
+        'followers_count': None,
+        'following_count': None,
+    })

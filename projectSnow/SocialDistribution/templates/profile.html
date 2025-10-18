@@ -136,7 +136,7 @@ Responses from ChatGPT: Seems like backend is not using API responses...edit to 
                 </div>
                 
                 <!-- Like Count -->
-                <div id="like-section-{{ post.id }}" style="padding: 0.5rem 1rem; background: white; border-top: 1px solid var(--border-color); {% if post.likes_count == 0 %}display: none;{% endif %}">
+                <div id="like-section-{{ post.id }}" style="padding: 0.5rem 1rem; background: white; border-top: 1px solid var(--border-color); {% if post.likes_count == 0 %}display : none;{% endif %}">
                     <strong style="color: var(--text-dark);"><span id="like-count-{{ post.id }}">{{ post.likes_count }}</span> <span id="like-text-{{ post.id }}">like{{ post.likes_count|pluralize }}</span></strong>
                 </div>
                 

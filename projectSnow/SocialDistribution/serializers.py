@@ -9,7 +9,7 @@ from .models import Author, Post, Entry, Comment, Like, Following
 class AuthorSerializer(serializers.ModelSerializer):
     class Meta:
         model = Author
-        fields = ['type', 'id', 'host', 'displayName', 'github', 'profileImage', 'web']
+        fields = []
     
     def to_representation(self, instance):
         return {
