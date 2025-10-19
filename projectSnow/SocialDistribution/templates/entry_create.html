@@ -1,3 +1,10 @@
+<!--
+The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
+-->
+<!--
+The following written with completion assistance from Anysphere, Cursor: check that the front end is talking to the apis and remove/edit duplications
+
+-->
 {% extends "base.html" %}
 
 {% block title %}Create Post - Social Distribution{% endblock %}
@@ -9,7 +16,7 @@
             <h2 class="card-title">Create New Post</h2>
         </div>
         <div class="card-body">
-            <form method="post" enctype="multipart/form-data">
+            <form id="createPostForm" enctype="multipart/form-data">
                 {% csrf_token %}
                 
                 <div class="form-group">
@@ -29,7 +36,7 @@
                     <label class="form-label" for="content_type">Content Type</label>
                     <select id="content_type" name="content_type" class="form-input">
                         <option value="text/plain">Plain Text</option>
-                        <option value="text/markdown">Markdown</option>
+                        <option value="text/markdown">CommonMark</option>
                         <option value="text/html">HTML</option>
                     </select>
                 </div>
@@ -47,16 +54,80 @@
                     <label class="form-label" for="image">Image (Optional)</label>
                     <input type="file" id="image" name="image" class="form-input" accept="image/*">
                     <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.5rem;">
-                        Upload an image to create an image post
+                        Upload an image to include with your post
                     </div>
                 </div>
                 
                 <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 2rem;">
                     <a href="{% url 'stream' %}" class="btn btn-secondary">Cancel</a>
-                    <button type="submit" class="btn btn-primary">Publish Post</button>
+                    <button type="submit" class="btn btn-primary" id="submitBtn">Publish Post</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
+
+<script>
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+
+document.getElementById('createPostForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  
+  const submitBtn = document.getElementById('submitBtn');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Publishing...';
+  
+  const formData = new FormData();
+  formData.append('title', document.getElementById('title').value);
+  formData.append('content', document.getElementById('content').value);
+  formData.append('content_type', document.getElementById('content_type').value);
+  formData.append('visibility', document.getElementById('visibility').value);
+  
+  const imageFile = document.getElementById('image').files[0];
+  if (imageFile) {
+    formData.append('image', imageFile);
+  }
+  
+  const csrftoken = getCookie('csrftoken');
+  
+  fetch('/api/authors/{{ user.author.id }}/entries/', {
+    method: 'POST',
+    headers: {
+      'X-CSRFToken': csrftoken
+    },
+    body: formData
+  })
+  .then(response => {
+    if (!response.ok) {
+      return response.json().then(data => {
+        throw new Error(data.message || 'Failed to create post');
+      });
+    }
+    return response.json();
+  })
+  .then(data => {
+    alert('Post created successfully!');
+    window.location.href = '/stream/';
+  })
+  .catch(error => {
+    console.error('Error:', error);
+    alert('Failed to create post: ' + error.message);
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Publish Post';
+  });
+});
+</script>
 {% endblock %}
