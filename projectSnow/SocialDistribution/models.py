@@ -1,3 +1,6 @@
+"""
+The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
+"""
 from django.db import models
 from django.contrib.auth.models import User
 import uuid

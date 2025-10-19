@@ -1,4 +1,6 @@
-
+"""
+The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
+"""
 from django.urls import path
 from . import views
 
@@ -28,6 +30,7 @@ urlpatterns = [
 
 
 
+    path('entry/<uuid:author_id>/<uuid:post_id>/', views.share_view, name='share'),
     # ========== Follow Request / Following ==========
     path("follow/requests/", views.followReqs, name="followReqs"),
     path("follow-requests/<int:pk>/accept/", views.accept_follow_request, name="accept-follow"),
