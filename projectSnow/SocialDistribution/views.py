@@ -983,12 +983,33 @@ class LikeCreateView(generics.CreateAPIView):
             serializer.save(author=author, comment=comment)
         else:
             raise ValueError("Must specify either post_id or comment_id")
-        
 
-# Following API views
+
+'''
+    FollowingListView is the page to view the DRF API endpoint for following.
+    The URL for this List View is api/authors/<uuid:author_id>/following/.
+    It lists all the authors that the author with the corresponding author id is following
+'''
 class FollowingListView(generics.ListCreateAPIView):
-    queryset = Following.objects.all()
     serializer_class = FollowingSerializer
+    queryset = Following.objects.all()
+
+    def get_queryset(self):
+        author_id = self.kwargs['author_id']
+        return Following.objects.filter(follower__id=author_id, status='accepted')
+
+'''
+    FollowersListView is the page to view the DRF API endpoint for followers.
+    The URL for this List View is api/authors/<uuid:author_id>/followers/.
+    It lists all the authors followers
+'''
+class FollowersListView(generics.ListAPIView):
+    serializer_class = FollowingSerializer
+    queryset = Following.objects.all()
+
+    def get_queryset(self):
+        author_id = self.kwargs['author_id']
+        return Following.objects.filter(followee__id=author_id, status='accepted')
 
 @login_required
 @require_POST
