@@ -1,12 +1,6 @@
-"""
-Responses taken from ChatGPT: The follow button doesnt work and no follow requests are being sent through even with the follow model already implemented, add the necessary fixes.
-Responses taken from ChatGPT: view all comments doesnt work after the latest pull
-Responses taken from ChatGPT: post like seem to work but the comment like doesnt. 
-Responses taken from ChatGPT: check that the front end is talking to the apis and remove/edit duplications
 
+"""
 The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
-"""
-"""
 The following written with completion assistance from Anysphere, Cursor: The follow button doesnt work and no follow requests are being sent through even with the follow model already implemented, add the necessary fixes.
 The following written with completion assistance from Anysphere, Cursor: view all comments doesnt work after the latest pull
 The following written with completion assistance from Anysphere, Cursor: post like seem to work but the comment like doesnt. 
@@ -27,7 +21,6 @@ from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, Comm
 from .visibility_utils import get_visible_entries
 from django.core.exceptions import ObjectDoesNotExist
 
-# ========== Authentication Views ==========
 
 def login_view(request):
     """Handle user login"""
@@ -398,7 +391,6 @@ def profile_update_view(request):
 
     return render(request, "profile_edit.html", {"form": form})
 
-# ========== API Views ==========
 
 class AuthorListView(generics.ListCreateAPIView):
     queryset = Author.objects.all()
@@ -719,49 +711,6 @@ def like_comment_api(request, comment_id):
         import traceback
         traceback.print_exc()
         return JsonResponse({'success': False, 'message': str(e)})
-
-
-def comment_likes_api(request, author_id, post_id, comment_fqid):
-    """Get likes for a specific comment - CMPUT 404 spec endpoint"""
-    try:
-        # Decode the comment FQID (URL encoded)
-        import urllib.parse
-        comment_url = urllib.parse.unquote(comment_fqid)
-        
-        # Find the comment by its URL
-        comment = Comment.objects.filter(
-            author__node_url__in=[comment_url.split('/api/authors/')[0] + '/api/'],
-            id__in=[comment_url.split('/commented/')[-1]]
-        ).first()
-        
-        if not comment:
-            return JsonResponse({'error': 'Comment not found'}, status=404)
-        
-        # Get likes for this comment
-        likes = comment.likes.all()[:5]  # Return first 5 likes as per spec
-        
-        likes_data = {
-            "type": "likes",
-            "id": f"{comment.get_url()}/likes",
-            "web": f"{comment.get_web_url()}/likes",
-            "page_number": 1,
-            "size": 50,
-            "count": comment.likes.count(),
-            "src": []
-        }
-        
-        for like in likes:
-            likes_data["src"].append({
-                "type": "like",
-                "author": AuthorSerializer(like.author).data,
-                "published": like.published.isoformat(),
-                "id": like.get_url(),
-                "object": comment.get_url()
-            })
-        
-        return JsonResponse(likes_data)
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
 
 
 def author_public_profile(request, author_id):
@@ -1190,32 +1139,82 @@ def like_comment_api(request, comment_id):
         return JsonResponse({'success': False, 'message': str(e)})
 
 
-def comment_likes_api(request, author_id, post_id, comment_fqid):
-    """Get likes for a specific comment - CMPUT 404 spec endpoint"""
+# ==================== COMMENTED API (LOCAL ENDPOINTS) ====================
+
+def author_commented_list_api(request, author_id):
+    """
+    GET /api/authors/{AUTHOR_SERIAL}/commented
+    [local] Get a list of comments by AUTHOR_SERIAL on any entry
+    Returns a list of comment objects, paginated
+    """
     try:
-        # Decode the comment FQID (URL encoded)
-        import urllib.parse
-        comment_url = urllib.parse.unquote(comment_fqid)
+        author = get_object_or_404(Author, pk=author_id)
+        comments = Comment.objects.filter(author=author).order_by('-published')[:5]
         
-        # Find the comment by its URL
-        comment = Comment.objects.filter(
-            author__node_url__in=[comment_url.split('/api/authors/')[0] + '/api/'],
-            id__in=[comment_url.split('/commented/')[-1]]
-        ).first()
+        comments_data = []
+        for comment in comments:
+            comment_obj = {
+                "type": "comment",
+                "author": AuthorSerializer(comment.author).data,
+                "comment": comment.comment,
+                "contentType": comment.content_type,
+                "published": comment.published.isoformat(),
+                "id": comment.get_url(),
+                "entry": comment.post.get_url(),
+                "web": comment.get_web_url()
+            }
+            comments_data.append(comment_obj)
         
-        if not comment:
-            return JsonResponse({'error': 'Comment not found'}, status=404)
+        return JsonResponse(comments_data, safe=False)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+
+def author_commented_detail_api(request, author_id, comment_id):
+    """
+    GET /api/authors/{AUTHOR_SERIAL}/commented/{COMMENT_SERIAL}
+    [local] Get a single comment by AUTHOR_SERIAL
+    Returns a comment object
+    """
+    try:
+        author = get_object_or_404(Author, pk=author_id)
+        comment = get_object_or_404(Comment, pk=comment_id, author=author)
         
-        # Get likes for this comment
-        likes = comment.likes.all()[:5]  # Return first 5 likes as per spec
+        comment_data = {
+            "type": "comment",
+            "author": AuthorSerializer(comment.author).data,
+            "comment": comment.comment,
+            "contentType": comment.content_type,
+            "published": comment.published.isoformat(),
+            "id": comment.get_url(),
+            "entry": comment.post.get_url(),
+            "web": comment.get_web_url()
+        }
+        
+        return JsonResponse(comment_data)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=404)
+
+
+# ==================== LIKED API (LOCAL ENDPOINTS) ====================
+
+def author_liked_list_api(request, author_id):
+    """
+    GET /api/authors/{AUTHOR_SERIAL}/liked
+    [local] "Things Liked By Author" - Get a list of likes by AUTHOR_SERIAL
+    Returns a likes object with pagination
+    """
+    try:
+        author = get_object_or_404(Author, pk=author_id)
+        likes = Like.objects.filter(author=author).order_by('-published')[:5]
         
         likes_data = {
             "type": "likes",
-            "id": f"{comment.get_url()}/likes",
-            "web": f"{comment.get_web_url()}/likes",
+            "id": f"{author.get_url()}/liked",
+            "web": f"{author.node_url}/authors/{author.author_name}/liked",
             "page_number": 1,
             "size": 50,
-            "count": comment.likes.count(),
+            "count": Like.objects.filter(author=author).count(),
             "src": []
         }
         
@@ -1225,12 +1224,35 @@ def comment_likes_api(request, author_id, post_id, comment_fqid):
                 "author": AuthorSerializer(like.author).data,
                 "published": like.published.isoformat(),
                 "id": like.get_url(),
-                "object": comment.get_url()
+                "object": like.get_object_url()
             })
         
         return JsonResponse(likes_data)
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=500)
+
+
+def author_liked_detail_api(request, author_id, like_id):
+    """
+    GET /api/authors/{AUTHOR_SERIAL}/liked/{LIKE_SERIAL}
+    [local] Get a single like by AUTHOR_SERIAL
+    Returns a like object
+    """
+    try:
+        author = get_object_or_404(Author, pk=author_id)
+        like = get_object_or_404(Like, pk=like_id, author=author)
+        
+        like_data = {
+            "type": "like",
+            "author": AuthorSerializer(like.author).data,
+            "published": like.published.isoformat(),
+            "id": like.get_url(),
+            "object": like.get_object_url()
+        }
+        
+        return JsonResponse(like_data)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=404)
 
 
          
