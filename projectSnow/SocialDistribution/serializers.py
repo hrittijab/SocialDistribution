@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, render
 class AuthorSerializer(serializers.ModelSerializer):
     class Meta:
         model = Author
-        fields = ["type","id","host","displayName","github", "profileImage", "web"]
+        fields = "__all__"
     
     def to_representation(self, instance):
         return {
