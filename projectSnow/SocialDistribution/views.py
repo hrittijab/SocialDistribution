@@ -103,31 +103,27 @@ def stream_view(request):
 
     if request.user.is_superuser:
         posts = Post.objects.all().exclude(visibility=Post.DELETED)
-
     else:
         posts = Post.objects.none()
-        my_posts = Post.objects.filter(author=viewer).exclude(visibility=Post.DELETED)
-        posts |= my_posts
+        posts |= Post.objects.filter(author=viewer).exclude(visibility=Post.DELETED)
+        for author in Author.objects.exclude(id=viewer.id):
+            visible_posts = get_visible_entries(request.user, author)
+            posts |= visible_posts
 
-        if filter_type == "public":
-            posts |= Post.objects.filter(visibility=Post.PUBLIC)
+        posts = posts.distinct()
+    if filter_type == "public":
+        posts = posts.filter(visibility=Post.PUBLIC)
 
-        elif filter_type == "friends":
-            for author in Author.objects.exclude(id=viewer.id):
-                visible_posts = get_visible_entries(request.user, author).filter(visibility=Post.FRIENDS)
-                posts |= visible_posts
+    elif filter_type == "friends":
+        friends_posts = Post.objects.none()
+        for author in Author.objects.exclude(id=viewer.id):
+            visible_posts = get_visible_entries(request.user, author).filter(visibility=Post.FRIENDS)
+            friends_posts |= visible_posts
+        posts = friends_posts
 
-        elif filter_type == "images":
-            posts |= Post.objects.filter(
-                author=viewer,
-                image__isnull=False
-            ).exclude(image="")
-
-        else: 
-            for author in Author.objects.exclude(id=viewer.id):
-                visible_posts = get_visible_entries(request.user, author)
-                posts |= visible_posts
-    posts = posts.exclude(visibility=Post.DELETED).order_by("-published").distinct()
+    elif filter_type == "images":
+        posts = posts.filter(image__isnull=False).exclude(image="")
+    posts = posts.order_by("-published")
 
     for post in posts:
         post.comments_count = post.comments.count()
@@ -143,44 +139,41 @@ def stream_view(request):
 def profile_view(request, author_id):
     """Render author profile page"""
     author = get_object_or_404(Author, pk=author_id)
+    viewer = request.user.author
 
     if request.user.is_superuser:
-        posts = Post.objects.filter(author=author, ).order_by('-published')
+        posts = Post.objects.filter(author=author).exclude(visibility=Post.DELETED)
     else:
-        posts = Post.objects.filter(author=author).exclude(visibility="DELETED").order_by('-published')
-    
-    
+        if viewer == author:
+            posts = Post.objects.filter(author=author).exclude(visibility=Post.DELETED)
+        else:
+            posts = get_visible_entries(request.user, author)
+
+    posts = posts.order_by("-published")
+
     for post in posts:
         post.comments_count = post.comments.count()
         post.likes_count = post.likes.count()
-    # safe user check
-    me = None
-    if request.user.is_authenticated:
-        try:
-            me = request.user.author  # may not exist for legacy users
-        except ObjectDoesNotExist:
-            me = None
 
-    is_own_profile = bool(me and me.id == author.id)
-
+    is_own_profile = (viewer.id == author.id)
     follow_status = None
-    if me:
-        rel = Following.objects.filter(follower=me, followee=author).first()
+    if not is_own_profile:
+        rel = Following.objects.filter(follower=viewer, followee=author).first()
         if rel:
             follow_status = rel.status
 
     followers_count = Following.objects.filter(followee=author, status='accepted').count()
     following_count = Following.objects.filter(follower=author, status='accepted').count()
-    
+
     return render(request, 'profile.html', {
         'profile_author': author,
         'posts': posts,
         'follow_status': follow_status,
         'followers_count': followers_count,
         'following_count': following_count,
-        'is_own_profile': is_own_profile,  
-
+        'is_own_profile': is_own_profile,
     })
+
 
 
 @login_required
