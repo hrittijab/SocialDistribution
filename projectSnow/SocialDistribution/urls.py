@@ -1,6 +1,4 @@
-"""
-The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
-"""
+
 from django.urls import path
 from . import views
 
@@ -15,8 +13,10 @@ urlpatterns = [
     # ========== Frontend / Template URLs ==========
     path('stream/', views.stream_view, name='stream'),
     path('authors/list/', views.authors_list_view, name='authors-list'),
-    # path('authors/<uuid:author_id>/profile/', views.profile_view, name='profile'),
+    # path('profile/', views.profile_view, name='me-profile'),
     path('profile/edit/', views.profile_edit_view, name='profile-edit'),
+    path("profile/edit/", views.profile_update_view, name="profile-edit"),
+
 
     # Entries / Posts
     path('entries/create/', views.entry_create_view, name='entry-create'),
@@ -28,6 +28,7 @@ urlpatterns = [
 
 
     path('entry/<uuid:author_id>/<uuid:post_id>/', views.share_view, name='share'),
+
     # ========== Follow Request / Following ==========
     path("follow/requests/", views.followReqs, name="followReqs"),
     path("follow-requests/<int:pk>/accept/", views.accept_follow_request, name="accept-follow"),
