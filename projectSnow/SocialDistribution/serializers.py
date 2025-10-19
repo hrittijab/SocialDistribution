@@ -1,10 +1,7 @@
 """
-The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
-"""
-"""
-The following written with completion assistance from Anysphere, Cursor: This is the API specs for comments and likes given by the project description check if the code matches and make any necessary changes
-The following written with completion assistance from Anysphere, Cursor: The follow button doesnt work and no follow requests are being sent through even with the follow model already implemented, add the necessary fixes.
-The following written with completion assistance from Anysphere, Cursor: Check that the serializers match the API specs given by the project description and make any necessary changes.
+Responses taken from ChatGPT: This is the API specs for comments and likes given by the project description check if the code matches and make any necessary changes
+Responses taken from ChatGPT: The follow button doesnt work and no follow requests are being sent through even with the follow model already implemented, add the necessary fixes.
+Responses taken from ChatGPT: Check that the serializers match the API specs given by the project description and make any necessary changes.
 """
 from rest_framework import serializers
 from .models import Author, Post, Entry, Comment, Like, Following
@@ -258,6 +255,20 @@ class LikesSerializer(serializers.Serializer):
             "src": LikeSerializer(instance.get('src', []), many=True).data
         }
 
+
+def author_public_profile(request, author_id):
+
+    author = get_object_or_404(Author, pk=author_id)
+    posts = Post.objects.filter(author=author, visibility=Post.PUBLIC).order_by('-published')
+    
+    for p in posts:
+        p.comments_count = p.comments.count()
+        p.likes_count = p.likes.count()
+    return render(request, 'profile.html', {
+        'profile_author': author,
+        'posts': posts,
+        'follow_status': None, 'followers_count': None, 'following_count': None,
+    })
 
 class AuthorWriteSerializer(serializers.ModelSerializer):
     class Meta:

@@ -1,6 +1,3 @@
-"""
-The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
-"""
 from django.db import models
 from django.contrib.auth.models import User
 import uuid
@@ -194,5 +191,4 @@ class Like(models.Model):
         elif self.comment:
             return f"{self.author.author_name} likes comment {self.comment.id}"
         return f"Like by {self.author.author_name}"
-
 
