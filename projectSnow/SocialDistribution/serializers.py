@@ -5,6 +5,7 @@ Responses taken from ChatGPT: Check that the serializers match the API specs giv
 """
 from rest_framework import serializers
 from .models import Author, Post, Entry, Comment, Like, Following
+from django.shortcuts import get_object_or_404, render
 
 class AuthorSerializer(serializers.ModelSerializer):
     class Meta:
