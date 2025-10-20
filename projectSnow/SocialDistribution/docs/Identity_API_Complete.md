@@ -1,52 +1,81 @@
 # Identity APIs 
 
-Base URL (the url which we are using in our project): http://127.0.0.1:8000/
-Type: application/json
+-> Base URL (the url which we are using in our project): http://127.0.0.1:8000/ <br>
+-> Type: application/json
 
-| Field         | Type          | Example                                  | Purpose                                |
-| ------------- | ------------- | ---------------------------------------- | -------------------------------------- |
-| `id`          | `uuid`        | `"a0d52aa5-cff2-4ba3-9e27-64cc7c5851fd"` | Stable author identifier on this node. |
-| `author_name` | `string`      | `"Shreya"`                               | Display name                           |
-| `node_url`    | `string(url)` | `"http://127.0.0.1:8000"`                | Host base for URL building             |
+**What Identity API gives you**
 
-> Canonical URL patterns :  
-> - Author JSON: `/authors/{id}/`  
-> - Author HTML profile: `/authors/{id}/profile/`
+1. The node’s identity 
 
-> - id (uuid): the author id
-> - author_id (uuid): owner author
+2. The author resource (create, read, update, delete).
+
+3. A per-author post feed.
+
+
+**Canonical rules**
+
+Build all links from the node base (node_url), not from the request host.
+
+1. An author’s canonical URL is:
+"{node_url}/authors/{id}/"
+
+2. Public profile (HTML):
+"{node_url}/authors/{id}/profile/"
+```
+Author Object Schema:
+{
+  "id": "uuid",                     
+  "author_name": "string",          
+  "node_url": "string (url)"      
+}
+```
+**Each Author object includes:**
+
+1. unique id (UUID) that acts as a stable key for the author,
+
+2. author_name field representing the author’s chosen display name, and
+
+3. node_url that defines the host base for generating canonical links and cross-node iden
+
+* id (uuid): the author id
+* author_id (uuid): owner author
 
 ## Endpoints
 
-### List Authors
+* ### List Authors
 **GET** `/authors/`
 
 **Use** : when you need a directory of all local authors.  
 **Do not use** : for cross-node discovery   
-**Pagination:** Not enabled by default. If you enable DRF pagination, the response changes to {count, next, previous, results:[...items...]}.
+**Pagination:** Not enabled as of now. 
 
-**Response — 200 OK**
-```json
+**200 OK**
+```
 [
   {
     "id": "a0d52aa5-cff2-4ba3-9e27-64cc7c5851fd",
-    "author_name": "Shreya",
+    "author_name": "Mike",
     "node_url": "http://127.0.0.1:8000"
   }
 ]
 ```
+Curl : 
 ```
 curl -s http://127.0.0.1:8000/authors/
 ```
+**With Pagination it would be like**
+```
+{ "count": 1, "next": null, "previous": null, "results": [ /* items */ ] }
 
-### Create Author
+```
+* ### Create Author
 **POST** `/authors/`
 
-**Use** : when creating a new local author.  
+**Use** : when creating a new local author  
 
 **Response — 200 OK**
 
-Request Body
+Request
 ``` 
 {
   "author_name": "Mike",
@@ -76,7 +105,7 @@ curl -s -X POST http://127.0.0.1:8000/authors/ \
 Errors :
 400 Bad Request — missing/invalid author_name or node_url.
 
-### Retrieve Author
+* ### Retrieve Author
 **GET** `/authors/{id}/`
 
 **Use** : when you need JSON for one author (like profile card, links...).
@@ -90,8 +119,6 @@ Errors :
   "author_name": "Mike",
   "node_url": "http://127.0.0.1:8000"
 }
-
-}
 ```
 Curl 
 ```
@@ -101,12 +128,12 @@ curl -s http://127.0.0.1:8000/authors/<author_id>/
 Errors :
 400 Bad Request — Unknown ID
 
-### Update Author (Partial)
+* ### Update Author (Partial)
 **PATCH** `/authors/{id}/`
 
 **Use** : when changing one or two fields.
 
-Request Body
+Request
 ``` 
 {
   { "author_name": "Mike A." }
@@ -136,12 +163,12 @@ Errors
 
 
 
-### Update Author (Partial)
+* ### Update Author (Partial)
 **PATCH** `/authors/{id}/`
 
 **Use** : when changing one or two fields.
 
-Request Body
+Request
 ``` 
 {
   { "author_name": "Mike A." }
@@ -172,12 +199,12 @@ Errors
 
 
 
-### Replace Author (Full)
+* ### Replace Author (Full)
 **PUT** `/authors/{id}/`
 
 **Use** : when replacing all fields.
 
-Request Body
+Request
 ``` 
 {
   "author_name": "Shreya",
@@ -199,7 +226,7 @@ curl -s -X PUT http://127.0.0.1:8000/authors/<author_id>/ \
 ```
 
 
-### Delete Author
+* ### Delete Author
 **DELETE** `/authors/{id}/`
 
 **Use** : when removing a local author (admin)
@@ -216,7 +243,7 @@ Errors
 404 Not Found — unknown id.
 
 
-### Public Profile Page (HTML)
+* ### Public Profile Page in HTML
 **GET** `/authors/{id}/profile/`
 
 **What it is:** human-friendly public profile page (HTML).
@@ -235,7 +262,7 @@ Curl
 curl -s http://127.0.0.1:8000/authors/<author_id>/profile/
 ```
 
-**GET /authors/{author_id}/posts/ and POST /authors/{author_id}/posts/**
+* ### GET /authors/{author_id}/posts/ and POST /authors/{author_id}/posts/
 
 **When to use**
 
@@ -243,13 +270,11 @@ curl -s http://127.0.0.1:8000/authors/<author_id>/profile/
 
 **POST**: create a post for that author.
 
-**Why / why not**
+**Why** : Use for profile pages and writing tools.
 
-1. Use for profile pages and writing tools.
+**why not** : Do not use for global timelines (you do not have an inbox/stream here yet).
 
-2. Do not use for global timelines (you do not have an inbox/stream here yet).
-
-**Pagination**: Not enabled by default (same note as above).
+**Pagination**: Not enabled.
 
 **GET /authors/{author_id}/posts/**
 
@@ -260,7 +285,7 @@ curl -s http://127.0.0.1:8000/authors/<author_id>/profile/
     "id": "9c2254b5-6c3c-4d02-8a4d-8fbb3e4e6f23",
     "author": "a0d52aa5-cff2-4ba3-9e27-64cc7c5851fd",
     "title": "Hello World",
-    "content": "My first distributed post"
+    "content": "My first post"
   }
 ]
 ```
@@ -272,11 +297,11 @@ curl -s http://127.0.0.1:8000/authors/<author_id>/posts/
 
 **POST /authors/{author_id}/posts/**
 
-**Request body**
+**Request **
 ```
 {
   "title": "Hello World",
-  "content": "My first distributed post"
+  "content": "My first post"
 }
 ```
 
@@ -301,8 +326,9 @@ curl -s -X POST http://127.0.0.1:8000/authors/<author_id>/posts/ \
   -d '{"title":"Hello World","content":"My first distributed post"}'
 ```
 
-### How to Enable Pagination (Recommended for /authors/)
-projectSnow/settings.py
+
+* ### How to Enable Pagination (Recommended for /authors/)
+ in projectSnow/settings.py
 
 ```
 REST_FRAMEWORK = {
@@ -327,17 +353,13 @@ REST_FRAMEWORK = {
 
 
 
-
-
-
-
-
-## “When / How / Why Not” at a glance
+## Summary
 
 * **Use `/authors/`** to create or list local authors on **this node**.
-* **Use `/authors/{id}/`** for profile data as JSON.
-* **Use `/authors/{id}/profile/`** for the **public HTML** profile page.
+* **Use `/authors/{id}/`** for profile data as JSON
+* **Use `/authors/{id}/profile/`** for the **public profile HTML** profile page.
 * **Use `/authors/{author_id}/posts/`** to list or create posts for that author.
+  
 * **Avoid** using the HTML profile for automated clients.
-* **Avoid** sending `author` inside post create requests; the server sets it from the path.
+* **Avoid** sending `author` inside post create requests, the server sets it from the path.
 * **Avoid** assuming pagination until you enable it.
