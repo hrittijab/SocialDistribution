@@ -1,3 +1,7 @@
+'''
+Chatgpt, OpenAI, I used it to see what kind of tests could be made and how to debug through them as well, 2025-10-19
+'''
+
 from datetime import timedelta
 
 from django.contrib.auth.models import User

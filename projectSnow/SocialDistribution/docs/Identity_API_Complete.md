@@ -1,7 +1,7 @@
 # Identity APIs 
 
-Base URL (local dev): http://127.0.0.1:8000/
-Content-Type: application/json
+Base URL (the url which we are using in our project): http://127.0.0.1:8000/
+Type: application/json
 
 | Field         | Type          | Example                                  | Purpose                                |
 | ------------- | ------------- | ---------------------------------------- | -------------------------------------- |
