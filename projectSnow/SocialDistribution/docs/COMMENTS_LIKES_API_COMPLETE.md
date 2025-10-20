@@ -1,4 +1,5 @@
-<!--The following written with completion assistance from Anysphere, Cursor: Give examples for the api endoints for comments, commented, likes and liked. s-->
+The following written with completion assistance from Anysphere, Cursor: Give examples for the api endoints for comments, commented, likes and liked. 
+The following written with completion assistance from Anysphere, Cursor: are all the documentation requirements met? check and complete if not.
 
 # Comments and Likes API Documentation
 
