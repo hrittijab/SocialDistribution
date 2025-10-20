@@ -1,15 +1,17 @@
 """
-Responses taken from ChatGPT: This is the API specs for comments and likes given by the project description check if the code matches and make any necessary changes
-Responses taken from ChatGPT: The follow button doesnt work and no follow requests are being sent through even with the follow model already implemented, add the necessary fixes.
-Responses taken from ChatGPT: Check that the serializers match the API specs given by the project description and make any necessary changes.
+The following written with completion assistance from Anysphere, Cursor: This is the API specs for comments and likes given by the project description check if the code matches and make any necessary changes
+The following written with completion assistance from Anysphere, Cursor: The follow button doesnt work and no follow requests are being sent through even with the follow model already implemented, add the necessary fixes.
+The following written with completion assistance from Anysphere, Cursor: Check that the serializers match the API specs given by the project description and make any necessary changes.
+The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
 """
 from rest_framework import serializers
 from .models import Author, Post, Entry, Comment, Like, Following
+from django.shortcuts import get_object_or_404, render
 
 class AuthorSerializer(serializers.ModelSerializer):
     class Meta:
         model = Author
-        fields = ["type","id","host","displayName","github", "profileImage", "web"]
+        fields = "__all__"
     
     def to_representation(self, instance):
         return {
@@ -28,7 +30,6 @@ class PostSerializer(serializers.ModelSerializer):
         fields = ['id', 'title', 'description', 'content', 'content_type', 'visibility', 'image']
 
     def to_representation(self, instance):
-        """Convert to CMPUT 404 spec Entry object format"""
         comments_list = instance.comments.all().order_by('-published')[:5]
         comments_data = {
             "type": "comments",
@@ -124,7 +125,6 @@ class EntrySerializer(serializers.ModelSerializer):
         fields = ['id', 'title', 'content', 'visibility']
 
     def to_representation(self, instance):
-        """Convert to CMPUT 404 spec Entry object format"""
         return {
             "type": "entry",
             "id": f"{instance.author.node_url}/api/authors/{instance.author.id}/entries/{instance.id}",
@@ -158,7 +158,6 @@ class EntrySerializer(serializers.ModelSerializer):
 
 
 class LikeSerializer(serializers.ModelSerializer):
-    """Serializer for Like objects according to CMPUT 404 spec"""
     author = AuthorSerializer(read_only=True)
     
     class Meta:
@@ -167,7 +166,6 @@ class LikeSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'published']
     
     def to_representation(self, instance):
-        """Convert field names to match CMPUT 404 spec"""
         return {
             "type": "like",
             "author": AuthorSerializer(instance.author).data,
@@ -178,7 +176,6 @@ class LikeSerializer(serializers.ModelSerializer):
 
 
 class CommentSerializer(serializers.ModelSerializer):
-    """Serializer for Comment objects according to CMPUT 404 spec"""
     author = AuthorSerializer(read_only=True)
     
     class Meta:
@@ -187,7 +184,6 @@ class CommentSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'published']
     
     def to_representation(self, instance):
-        """Convert field names to match CMPUT 404 spec"""
         likes_list = instance.likes.all()[:5]
         comment_likes = {
             "type": "likes",
@@ -213,7 +209,6 @@ class CommentSerializer(serializers.ModelSerializer):
 
 
 class CommentsSerializer(serializers.Serializer):
-    """Paginated list of comments according to CMPUT 404 spec"""
     type = serializers.CharField(default="comments", read_only=True)
     id = serializers.CharField()
     web = serializers.CharField()
@@ -235,7 +230,6 @@ class CommentsSerializer(serializers.Serializer):
 
 
 class LikesSerializer(serializers.Serializer):
-    """Paginated list of likes according to CMPUT 404 spec"""
     type = serializers.CharField(default="likes", read_only=True)
     id = serializers.CharField()
     web = serializers.CharField()

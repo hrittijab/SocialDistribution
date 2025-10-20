@@ -27,12 +27,15 @@ urlpatterns = [
     path('authors/<uuid:author_id>/profile/', views.profile_view, name='profile'),   
 
 
+    path('entry/<uuid:author_id>/<uuid:post_id>/', views.share_view, name='share'),
 
     # ========== Follow Request / Following ==========
     path("follow/requests/", views.followReqs, name="followReqs"),
     path("follow-requests/<int:pk>/accept/", views.accept_follow_request, name="accept-follow"),
     path("follow-requests/<int:pk>/reject/", views.reject_follow_request, name="reject-follow"),
     path("follow-requests/<int:pk>/unfollow/", views.unfollow, name="unfollow-follow"),
+    path('follow/accept/<int:pk>/', views.accept_follow_request, name='accept-follow-request'),
+    path('follow/reject/<int:pk>/', views.reject_follow_request, name='reject-follow-request'),
     # ========== API URLs ==========
     # Authors
     path('api/authors/', views.AuthorListView.as_view(), name='authors-api'),
@@ -44,7 +47,6 @@ urlpatterns = [
 
     # Comments (spec-compliant with "entries")
     path('api/authors/<uuid:author_id>/entries/<uuid:post_id>/comments/', views.CommentListView.as_view(), name='entry-comments-list-api'),
-    path('api/authors/<uuid:author_id>/entries/<uuid:post_id>/comments/<str:comment_fqid>/likes/', views.comment_likes_api, name='comment-likes-api'),
     
     # Local/custom comment endpoints
     path('api/comments/create/', views.create_comment_api, name='create-comment-api'),
@@ -59,5 +61,16 @@ urlpatterns = [
     path('api/likes/', views.like_post_api, name='like-post-api'),
 
     # Following API
+    path('api/authors/<uuid:author_id>/followers/', views.FollowersListView.as_view(), name='followers-list-api'),
+    path('api/authors/<uuid:author_id>/following/', views.FollowingListView.as_view(), name='following-list-api'),
     path("api/follow/", views.follow_author_api, name="follow-author-api"), 
+    path("api/follow/unfollow/<int:pk>/", views.unfollow, name="unfollow"),
+    
+    # Commented API (local endpoints - Part 1)
+    path('api/authors/<uuid:author_id>/commented/', views.author_commented_list_api, name='author-commented-list-api'),
+    path('api/authors/<uuid:author_id>/commented/<uuid:comment_id>/', views.author_commented_detail_api, name='author-commented-detail-api'),
+    
+    # Liked API (local endpoints - Part 1)
+    path('api/authors/<uuid:author_id>/liked/', views.author_liked_list_api, name='author-liked-list-api'),
+    path('api/authors/<uuid:author_id>/liked/<uuid:like_id>/', views.author_liked_detail_api, name='author-liked-detail-api'),
 ]

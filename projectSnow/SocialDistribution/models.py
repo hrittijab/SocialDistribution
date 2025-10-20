@@ -1,3 +1,8 @@
+"""
+The following written with completion assistance from Anysphere, Cursor: Help me finish the comment and like models so that thye meet the requirements. 
+The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
+"""
+
 from django.db import models
 from django.contrib.auth.models import User
 import uuid
@@ -89,6 +94,15 @@ class Post(models.Model):
         return f"{self.title} ({self.id})"
 
 
+'''
+    Following Model:
+    Defines how following, followers and friends are defined between authors in the network:
+
+    - Relies on Author model, since an author will follow another author.
+    - If author model is deleted, following will also be deleted since author is the parent class
+    - Authors requests to follow another author, and the author receiving the follow request can accept or reject it
+    - If two authors follow each other, they are considered friends. This means that they can see friend-only posts
+'''
 class Following(models.Model):
     follower = models.ForeignKey(Author, on_delete=models.CASCADE, related_name="following")
     followee = models.ForeignKey(Author, on_delete=models.CASCADE, related_name="followers")
@@ -98,6 +112,7 @@ class Following(models.Model):
         ("accepted", "Accepted"),
         ("rejected", "Rejected"),
     ]
+
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending")
     friend = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
