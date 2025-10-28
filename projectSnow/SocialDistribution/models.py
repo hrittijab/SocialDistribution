@@ -207,3 +207,35 @@ class Like(models.Model):
             return f"{self.author.author_name} likes comment {self.comment.id}"
         return f"Like by {self.author.author_name}"
 
+
+class Inbox(models.Model):
+    """
+    Inbox Model:
+    Stores incoming activities (posts, comments, likes, follow requests) for an author.
+    Used by remote nodes to send activities to authors on this node.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    author = models.ForeignKey('Author', on_delete=models.CASCADE, related_name='inbox_items')
+    
+    # Type of activity (entry, comment, like, follow)
+    activity_type = models.CharField(max_length=20, choices=[
+        ('entry', 'Entry'),
+        ('comment', 'Comment'),
+        ('like', 'Like'),
+        ('follow', 'Follow'),
+    ])
+    
+    # Raw JSON data of the activity
+    data = models.JSONField()
+    
+    # When the activity was received
+    received_at = models.DateTimeField(auto_now_add=True)
+    
+    # Whether the activity has been processed
+    processed = models.BooleanField(default=False)
+    
+    class Meta:
+        ordering = ["-received_at"]
+    
+    def __str__(self):
+        return f"Inbox item {self.activity_type} for {self.author.author_name}"
