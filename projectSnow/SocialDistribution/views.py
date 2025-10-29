@@ -135,6 +135,7 @@ def profile_view(request, author_id):
     """Render author profile page"""
     author = get_object_or_404(Author, pk=author_id)
     viewer = request.user.author
+    filter_type = request.GET.get("filter", "all")
 
     if request.user.is_superuser:
         posts = Post.objects.filter(author=author).exclude(visibility=Post.DELETED)
@@ -143,6 +144,16 @@ def profile_view(request, author_id):
             posts = Post.objects.filter(author=author).exclude(visibility=Post.DELETED)
         else:
             posts = get_visible_entries(request.user, author)
+
+    # The following written with completion assistance from Anysphere, Cursor: Apply filters to the posts so I can use those for the frontend view.
+    if filter_type == "public":
+        posts = posts.filter(visibility=Post.PUBLIC)
+    elif filter_type == "friends":
+        posts = posts.filter(visibility=Post.FRIENDS)
+    elif filter_type == "unlisted":
+        posts = posts.filter(visibility=Post.UNLISTED)
+    elif filter_type == "images":
+        posts = posts.filter(image__isnull=False).exclude(image="")
 
     posts = posts.order_by("-published")
 
@@ -167,6 +178,7 @@ def profile_view(request, author_id):
         'followers_count': followers_count,
         'following_count': following_count,
         'is_own_profile': is_own_profile,
+        'current_filter': filter_type,
     })
 
 
@@ -768,7 +780,7 @@ def delete_comment_api(request, comment_id):
 @login_required
 @require_POST
 def like_comment_api(request, comment_id):
-    """Like a comment"""
+    """Like or unlike a comment"""
     if not hasattr(request.user, 'author'):
         return JsonResponse({'error': 'Author profile required'}, status=403)
     
@@ -780,16 +792,24 @@ def like_comment_api(request, comment_id):
     # Check if already liked
     existing_like = Like.objects.filter(author=request.user.author, comment=comment).first()
     if existing_like:
-        return JsonResponse({'error': 'Already liked this comment'}, status=400)
-    
-    # Create new like
-    like = Like.objects.create(
-        author=request.user.author,
-        comment=comment
-    )
+        # Unlike
+        existing_like.delete()
+        action = 'unliked'
+    else:
+        # Like
+        like = Like.objects.create(
+            author=request.user.author,
+            comment=comment
+        )
+        action = 'liked'
     
     new_count = comment.likes.count()
-    return JsonResponse({'success': True, 'like_id': str(like.id), 'like_count': new_count, 'message': 'Comment liked successfully'})
+    return JsonResponse({
+        'success': True, 
+        'like_count': new_count,
+        'action': action,
+        'message': f'Comment {action} successfully'
+    })
 
 
 def author_public_profile(request, author_id):
