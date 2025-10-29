@@ -111,10 +111,13 @@ def stream_view(request):
 
     elif filter_type == "friends":
         friends_posts = Post.objects.none()
+        # Include viewer's own friends-only posts
+        friends_posts |= Post.objects.filter(author=viewer, visibility=Post.FRIENDS)
+        # Include friends-only posts from other authors where viewer is a friend
         for author in Author.objects.exclude(id=viewer.id):
             visible_posts = get_visible_entries(request.user, author).filter(visibility=Post.FRIENDS)
             friends_posts |= visible_posts
-        posts = friends_posts
+        posts = friends_posts.distinct()
 
     elif filter_type == "images":
         posts = posts.filter(image__isnull=False).exclude(image="")
@@ -215,7 +218,15 @@ def entry_detail_view(request, author_id, post_id):
     entry = get_object_or_404(Post, pk=post_id, author=author)
 
     if entry.visibility == Post.UNLISTED:
-        return render(request, "entry_detail.html", {"post": entry, "author": author})
+        # Load comments and likes for unlisted posts
+        comments = entry.comments.all().order_by("-published").prefetch_related('likes')
+        entry.comments_count = comments.count()
+        entry.likes_count = entry.likes.count()
+        return render(request, "entry_detail.html", {
+            "post": entry,
+            "author": author,
+            "comments": comments,
+        })
 
     visible_entries = get_visible_entries(request.user, author)
     if entry not in visible_entries:
