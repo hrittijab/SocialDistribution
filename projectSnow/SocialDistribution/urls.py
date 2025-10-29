@@ -92,4 +92,7 @@ urlpatterns = [
     # Liked API - Additional endpoints
     path('api/authors/<path:author_fqid>/liked/', views.liked_by_fqid_api, name='liked-by-fqid-api'),
     path('api/liked/<path:like_fqid>/', views.like_detail_by_fqid_api, name='like-detail-by-fqid-api'),
+    
+    # Inbox API
+    path('api/authors/<uuid:author_id>/inbox/', views.inbox_api, name='inbox-api'),
 ]

@@ -18,7 +18,7 @@ from django.contrib import messages
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from django.http import JsonResponse
-from .models import Author, Post, Comment, Like, Following
+from .models import Author, Post, Comment, Like, Following, Inbox
 from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer, CommentsSerializer, LikesSerializer, AuthorWriteSerializer
 from .visibility_utils import get_visible_entries, can_access_post_comments_likes
 from django.core.exceptions import ObjectDoesNotExist
@@ -1315,5 +1315,424 @@ def like_detail_by_fqid_api(request, like_fqid):
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=404)
 
+
+@require_POST
+def inbox_api(request, author_id):
+    """
+    POST /api/authors/{AUTHOR_SERIAL}/inbox
+    [remote] Receive activities (entry, comment, like, follow) for an author
+    
+    The inbox receives:
+    - entries: new posts from authors you follow
+    - comments: comments on your posts
+    - likes: likes on your posts/comments
+    - follow: follow requests
+    """
+    import json
+    from datetime import datetime
+    import re
+    
+    try:
+        # Get the target author
+        author = get_object_or_404(Author, pk=author_id)
+    except Exception:
+        return JsonResponse({'error': 'Author not found'}, status=404)
+    
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+    
+    activity_type = data.get('type', '').lower()
+    
+    if not activity_type:
+        return JsonResponse({'error': 'Missing type field'}, status=400)
+    
+    # Store in inbox
+    inbox_item = Inbox.objects.create(
+        author=author,
+        activity_type=activity_type,
+        data=data,
+        processed=False
+    )
+    
+    # Process based on type
+    try:
+        if activity_type == 'post' or activity_type == 'entry':
+            # Handle entry/post
+            result = _process_entry_inbox(author, data, inbox_item)
+        
+        elif activity_type == 'comment':
+            # Handle comment
+            result = _process_comment_inbox(author, data, inbox_item)
+        
+        elif activity_type == 'like':
+            # Handle like
+            result = _process_like_inbox(author, data, inbox_item)
+        
+        elif activity_type == 'follow':
+            # Handle follow request
+            result = _process_follow_inbox(author, data, inbox_item)
+        
+        else:
+            inbox_item.processed = True
+            inbox_item.save()
+            return JsonResponse({'error': f'Unknown activity type: {activity_type}'}, status=400)
+        
+        # Mark as processed if successful
+        if result.status_code == 200:
+            inbox_item.processed = True
+            inbox_item.save()
+        
+        return result
+    
+    except Exception as e:
+        # Mark as processed even if there was an error (to avoid reprocessing)
+        inbox_item.processed = True
+        inbox_item.save()
+        return JsonResponse({'error': str(e)}, status=500)
+
+
+def _get_or_create_remote_author(author_data):
+    """
+    Get or create an author from remote author data.
+    Returns the Author object.
+    """
+    author_id = author_data.get('id', '')
+    
+    # Extract author ID from FQID if it's a full URL
+    if '/authors/' in author_id:
+        # Extract UUID from URL like http://node/api/authors/{uuid}
+        match = re.search(r'/authors/([a-f0-9\-]{36})', author_id)
+        if match:
+            author_id = match.group(1)
+        else:
+            # Try to extract from end of URL
+            author_id = author_id.split('/authors/')[-1].rstrip('/')
+    
+    try:
+        # Try to get existing author
+        author = Author.objects.get(pk=author_id)
+        return author
+    except Author.DoesNotExist:
+        # Create new remote author
+        # Extract node URL from author ID
+        node_url = author_id
+        if 'http://' in author_id or 'https://' in author_id:
+            # Extract base URL
+            match = re.match(r'(https?://[^/]+)', author_id)
+            if match:
+                node_url = match.group(1)
+            else:
+                node_url = "http://127.0.0.1:8000"
+        else:
+            node_url = "http://127.0.0.1:8000"
+        
+        author = Author.objects.create(
+            id=author_id,
+            author_name=author_data.get('displayName', author_data.get('author_name', 'Unknown')),
+            node_url=node_url,
+            github=author_data.get('github'),
+            profile_image=author_data.get('profileImage'),
+            description=author_data.get('description', ''),
+            user=None  # Remote authors don't have local users
+        )
+        return author
+
+
+def _process_entry_inbox(recipient_author, data, inbox_item=None):
+    """Process an entry/post sent to inbox"""
+    try:
+        # Get or create the post author
+        author_data = data.get('author', {})
+        if not author_data:
+            return JsonResponse({'error': 'Missing author field'}, status=400)
+        
+        post_author = _get_or_create_remote_author(author_data)
+        
+        # Get post ID from data
+        post_id = data.get('id', '')
+        if '/entries/' in post_id or '/posts/' in post_id:
+            # Extract UUID from URL
+            match = re.search(r'/(?:entries|posts)/([a-f0-9\-]{36})', post_id)
+            if match:
+                post_id = match.group(1)
+            else:
+                post_id = post_id.split('/')[-1]
+        else:
+            # Assume it's already a UUID
+            post_id = post_id
+        
+        # Check if post already exists
+        try:
+            post = Post.objects.get(pk=post_id)
+            # Update existing post
+            post.title = data.get('title', post.title)
+            post.content = data.get('content', post.content)
+            post.content_type = data.get('contentType', post.content_type)
+            post.visibility = data.get('visibility', post.visibility)
+            if 'published' in data:
+                try:
+                    post.published = datetime.fromisoformat(data['published'].replace('Z', '+00:00'))
+                except:
+                    pass
+            post.save()
+        except Post.DoesNotExist:
+            # Create new post
+            published_time = timezone.now()
+            if 'published' in data:
+                try:
+                    published_time = datetime.fromisoformat(data['published'].replace('Z', '+00:00'))
+                    if timezone.is_naive(published_time):
+                        published_time = timezone.make_aware(published_time)
+                except:
+                    pass
+            
+            post = Post.objects.create(
+                id=post_id,
+                author=post_author,
+                title=data.get('title', ''),
+                content=data.get('content', ''),
+                content_type=data.get('contentType', 'text/plain'),
+                visibility=data.get('visibility', Post.PUBLIC),
+                published=published_time,
+                description=data.get('description', '')
+            )
+        
+        return JsonResponse({'success': True, 'message': 'Entry processed'}, status=200)
+    
+    except Exception as e:
+        return JsonResponse({'error': f'Error processing entry: {str(e)}'}, status=500)
+
+
+def _process_comment_inbox(recipient_author, data, inbox_item=None):
+    """Process a comment sent to inbox"""
+    try:
+        # Get or create comment author
+        author_data = data.get('author', {})
+        if not author_data:
+            return JsonResponse({'error': 'Missing author field'}, status=400)
+        
+        comment_author = _get_or_create_remote_author(author_data)
+        
+        # Get entry/post URL
+        entry_url = data.get('entry', '')
+        if not entry_url:
+            return JsonResponse({'error': 'Missing entry field'}, status=400)
+        
+        # Extract post ID from entry URL
+        if '/entries/' in entry_url or '/posts/' in entry_url:
+            match = re.search(r'/(?:entries|posts)/([a-f0-9\-]{36})', entry_url)
+            if match:
+                post_id = match.group(1)
+            else:
+                return JsonResponse({'error': 'Invalid entry URL format'}, status=400)
+        else:
+            return JsonResponse({'error': 'Invalid entry URL format'}, status=400)
+        
+        try:
+            post = Post.objects.get(pk=post_id)
+        except Post.DoesNotExist:
+            return JsonResponse({'error': 'Post not found'}, status=404)
+        
+        # Get comment ID
+        comment_id = data.get('id', '')
+        if '/commented/' in comment_id:
+            match = re.search(r'/commented/([a-f0-9\-]{36})', comment_id)
+            if match:
+                comment_id = match.group(1)
+            else:
+                comment_id = comment_id.split('/commented/')[-1]
+        
+        # Check if comment already exists
+        try:
+            comment = Comment.objects.get(pk=comment_id)
+            # Update existing comment
+            comment.comment = data.get('comment', comment.comment)
+            comment.content_type = data.get('contentType', comment.content_type)
+            if 'published' in data:
+                try:
+                    comment.published = datetime.fromisoformat(data['published'].replace('Z', '+00:00'))
+                    if timezone.is_naive(comment.published):
+                        comment.published = timezone.make_aware(comment.published)
+                except:
+                    pass
+            comment.save()
+        except Comment.DoesNotExist:
+            # Create new comment
+            published_time = timezone.now()
+            if 'published' in data:
+                try:
+                    published_time = datetime.fromisoformat(data['published'].replace('Z', '+00:00'))
+                    if timezone.is_naive(published_time):
+                        published_time = timezone.make_aware(published_time)
+                except:
+                    pass
+            
+            comment = Comment.objects.create(
+                id=comment_id,
+                author=comment_author,
+                post=post,
+                comment=data.get('comment', ''),
+                content_type=data.get('contentType', 'text/plain'),
+                published=published_time
+            )
+        
+        return JsonResponse({'success': True, 'message': 'Comment processed'}, status=200)
+    
+    except Exception as e:
+        return JsonResponse({'error': f'Error processing comment: {str(e)}'}, status=500)
+
+
+def _process_like_inbox(recipient_author, data, inbox_item=None):
+    """Process a like sent to inbox"""
+    try:
+        # Get or create like author
+        author_data = data.get('author', {})
+        if not author_data:
+            return JsonResponse({'error': 'Missing author field'}, status=400)
+        
+        like_author = _get_or_create_remote_author(author_data)
+        
+        # Get object URL (what was liked)
+        object_url = data.get('object', '')
+        if not object_url:
+            return JsonResponse({'error': 'Missing object field'}, status=400)
+        
+        # Determine if it's a post or comment like
+        post = None
+        comment = None
+        
+        if '/entries/' in object_url or '/posts/' in object_url:
+            # Liked a post
+            match = re.search(r'/(?:entries|posts)/([a-f0-9\-]{36})', object_url)
+            if match:
+                post_id = match.group(1)
+                try:
+                    post = Post.objects.get(pk=post_id)
+                except Post.DoesNotExist:
+                    return JsonResponse({'error': 'Post not found'}, status=404)
+            else:
+                return JsonResponse({'error': 'Invalid object URL format'}, status=400)
+        
+        elif '/comments/' in object_url or '/commented/' in object_url:
+            # Liked a comment
+            match = re.search(r'/(?:comments|commented)/([a-f0-9\-]{36})', object_url)
+            if match:
+                comment_id = match.group(1)
+                try:
+                    comment = Comment.objects.get(pk=comment_id)
+                    post = comment.post
+                except Comment.DoesNotExist:
+                    return JsonResponse({'error': 'Comment not found'}, status=404)
+            else:
+                return JsonResponse({'error': 'Invalid object URL format'}, status=400)
+        
+        if not post and not comment:
+            return JsonResponse({'error': 'Could not determine liked object'}, status=400)
+        
+        # Get like ID
+        like_id = data.get('id', '')
+        if '/liked/' in like_id:
+            match = re.search(r'/liked/([a-f0-9\-]{36})', like_id)
+            if match:
+                like_id = match.group(1)
+            else:
+                like_id = like_id.split('/liked/')[-1]
+        
+        # Check if like already exists
+        if post:
+            existing_like = Like.objects.filter(author=like_author, post=post).first()
+        else:
+            existing_like = Like.objects.filter(author=like_author, comment=comment).first()
+        
+        if existing_like:
+            # Like already exists, update if needed
+            published_time = timezone.now()
+            if 'published' in data:
+                try:
+                    published_time = datetime.fromisoformat(data['published'].replace('Z', '+00:00'))
+                    if timezone.is_naive(published_time):
+                        published_time = timezone.make_aware(published_time)
+                except:
+                    pass
+            existing_like.published = published_time
+            existing_like.save()
+        else:
+            # Create new like
+            published_time = timezone.now()
+            if 'published' in data:
+                try:
+                    published_time = datetime.fromisoformat(data['published'].replace('Z', '+00:00'))
+                    if timezone.is_naive(published_time):
+                        published_time = timezone.make_aware(published_time)
+                except:
+                    pass
+            
+            like = Like.objects.create(
+                id=like_id if like_id else None,
+                author=like_author,
+                post=post,
+                comment=comment,
+                published=published_time
+            )
+        
+        return JsonResponse({'success': True, 'message': 'Like processed'}, status=200)
+    
+    except Exception as e:
+        return JsonResponse({'error': f'Error processing like: {str(e)}'}, status=500)
+
+
+def _process_follow_inbox(recipient_author, data, inbox_item=None):
+    """Process a follow request sent to inbox"""
+    try:
+        # Get or create follower author
+        # The follower is typically in the "actor" or "author" field
+        follower_data = data.get('actor', data.get('author', {}))
+        if not follower_data:
+            return JsonResponse({'error': 'Missing actor/author field'}, status=400)
+        
+        follower = _get_or_create_remote_author(follower_data)
+        
+        # Get followee (object field or recipient)
+        followee_data = data.get('object', {})
+        if isinstance(followee_data, dict):
+            followee = _get_or_create_remote_author(followee_data)
+        else:
+            # Object might be a URL
+            if '/authors/' in str(followee_data):
+                match = re.search(r'/authors/([a-f0-9\-]{36})', str(followee_data))
+                if match:
+                    followee_id = match.group(1)
+                    try:
+                        followee = Author.objects.get(pk=followee_id)
+                    except Author.DoesNotExist:
+                        followee = recipient_author  # Fallback to recipient
+                else:
+                    followee = recipient_author
+            else:
+                followee = recipient_author
+        
+        # Verify the followee matches the recipient
+        if followee.id != recipient_author.id:
+            followee = recipient_author
+        
+        # Check if following relationship already exists
+        following, created = Following.objects.get_or_create(
+            follower=follower,
+            followee=followee,
+            defaults={'status': 'pending'}
+        )
+        
+        if not created:
+            # Update existing relationship if needed
+            if following.status != 'pending':
+                following.status = 'pending'
+                following.save()
+        
+        return JsonResponse({'success': True, 'message': 'Follow request processed'}, status=200)
+    
+    except Exception as e:
+        return JsonResponse({'error': f'Error processing follow: {str(e)}'}, status=500)
 
         
