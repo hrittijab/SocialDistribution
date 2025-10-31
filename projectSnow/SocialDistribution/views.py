@@ -93,12 +93,11 @@ def home_view(request):
 
 @login_required
 def stream_view(request):
-    """Render the stream/feed page with filtering options."""
     viewer = request.user.author
     filter_type = request.GET.get("filter", "all")
 
     if request.user.is_superuser:
-        posts = Post.objects.all().exclude(visibility=Post.DELETED)
+        posts = Post.objects.all()
     else:
         posts = Post.objects.none()
         posts |= Post.objects.filter(author=viewer).exclude(visibility=Post.DELETED)
@@ -109,16 +108,15 @@ def stream_view(request):
         posts = posts.distinct()
     if filter_type == "public":
         posts = posts.filter(visibility=Post.PUBLIC)
-
     elif filter_type == "friends":
         friends_posts = Post.objects.none()
         for author in Author.objects.exclude(id=viewer.id):
             visible_posts = get_visible_entries(request.user, author).filter(visibility=Post.FRIENDS)
             friends_posts |= visible_posts
         posts = friends_posts
-
     elif filter_type == "images":
         posts = posts.filter(image__isnull=False).exclude(image="")
+
     posts = posts.order_by("-published")
 
     for post in posts:
@@ -130,6 +128,7 @@ def stream_view(request):
         "posts": posts,
         "current_filter": filter_type
     })
+
 
 
 @login_required

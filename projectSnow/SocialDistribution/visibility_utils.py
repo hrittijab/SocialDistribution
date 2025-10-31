@@ -59,16 +59,16 @@ def get_visible_entries(viewer, owner):
 
     me = getattr(viewer, "author", None)
 
+    if viewer.is_superuser:
+        return owner.posts.all()
+
     follows = Following.objects.filter(follower=me, followee=owner, status="accepted").exists()
     followed_by = Following.objects.filter(follower=owner, followee=me, status="accepted").exists()
 
     if follows and followed_by:
-        #friends see all kind of posts except deleted
         return owner.posts.exclude(visibility=Post.DELETED)
 
     if follows:
-        #followers see public and unlisted
         return owner.posts.filter(visibility__in=[Post.PUBLIC, Post.UNLISTED])
 
-    #everyone else sees only public
     return owner.posts.filter(visibility=Post.PUBLIC)
