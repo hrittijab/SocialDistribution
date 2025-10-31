@@ -7,7 +7,7 @@ The following written with completion assistance from Anysphere, Cursor: post li
 The following written with completion assistance from Anysphere, Cursor: check that the front end is talking to the apis and remove/edit duplications
 The following written with completion assistance from Anysphere, Cursor: help me implement the inbox related api endpoints for comments and likes. add anything else that is  missing from the above requirements. (25October)
 The following written with completion assistance from Anysphere, Cursor: these are the inbox api specifications is everything implemented? correct and add anything that still needs to be added. (28 October)
-
+ChatGPT 5, OpenAI, 2025-10-30, https://chatgpt.com/c/6904105b-4954-8323-99af-5d52c9766a51
 """
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
@@ -16,6 +16,7 @@ from django.contrib.auth.models import User
 from django.views.decorators.http import require_POST
 from django.contrib import messages
 from rest_framework import generics, permissions, status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from django.http import JsonResponse
 from .models import Author, Post, Comment, Like, Following
@@ -123,6 +124,7 @@ def stream_view(request):
     for post in posts:
         post.comments_count = post.comments.count()
         post.likes_count = post.likes.count()
+        post.rendered_content = post.render_content()
 
     return render(request, "stream.html", {
         "posts": posts,
@@ -230,6 +232,7 @@ def entry_detail_view(request, author_id, post_id):
         "post": entry,
         "author": author,
         "comments": comments,
+        "rendered_content": entry.render_content()
     })
 
 
@@ -428,13 +431,17 @@ class AuthorDetailView(generics.RetrieveUpdateDestroyAPIView):
 '''
 class PostListCreateView(generics.ListCreateAPIView):
     serializer_class = PostSerializer
-
+    permission_classes = [permissions.IsAuthenticated]
+    
     def get_queryset(self):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         return Post.objects.filter(author=author).order_by('-published')
 
     def perform_create(self, serializer):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        user = self.request.user
+        if not hasattr(user, 'author') or user.author != author:
+            raise PermissionDenied("You cannot create posts for other authors.")
         serializer.save(author=author)
 
 '''
@@ -445,17 +452,30 @@ class PostListCreateView(generics.ListCreateAPIView):
 '''
 class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = PostSerializer
-
+    permission_classes = [permissions.IsAuthenticated]
+    
     def get_queryset(self):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         return Post.objects.filter(author=author)
     
+    def perform_update(self, serializer):
+        post = self.get_object()
+        user = self.request.user
+        if not user.is_superuser:
+            if not hasattr(user, 'author') or user.author != post.author:
+                raise PermissionDenied("Cannot edit another author's post")
+        serializer.save()
+    
     def perform_destroy(self, instance):
-        if self.request.user.is_superuser:
+        user = self.request.user
+        if user.is_superuser:
             instance.delete()
         else:
-            instance.visibility = 'DELETED'
-            instance.save(update_fields=['visibility'])
+            if hasattr(user, 'author') and user.author == instance.author:
+                instance.visibility = 'DELETED'
+                instance.save(update_fields=['visibility'])
+            else:
+                raise PermissionDenied("Cannot delete another author's post")
         
 
 class VisibleEntriesView(generics.ListAPIView):
