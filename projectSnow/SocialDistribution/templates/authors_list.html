@@ -227,15 +227,17 @@ The following written with completion assistance from Anysphere, Cursor: Given t
                     <!-- Follow Button -->
                     <div style="margin-left: auto;">
                         {% if author.follow_status == "friends" %}
-                            <button class="follow-btn-instagram secondary" disabled>Friends</button>
+                            <button style="padding: 0.5rem 1.25rem; border-radius: 8px; font-weight: 600; font-size: 0.9rem; cursor: not-allowed; border: none; background: #5f6b3a; color: white; opacity: 0.9;" disabled>Friends</button>
                         {% elif author.follow_status == "accepted" %}
-                            <button id="follow-btn-{{ author.id }}" class="follow-btn-instagram danger"
-                                    onclick="followAction('{{ author.id }}', 'unfollow')">Unfollow</button>
+                            <button id="follow-btn-{{ author.id }}" 
+                                    onclick="followAction('{{ author.id }}', 'unfollow')"
+                                    style="padding: 0.5rem 1.25rem; border-radius: 8px; font-weight: 600; font-size: 0.9rem; cursor: pointer; border: none; background: #92400e; color: white; transition: all 0.2s ease;">Unfollow</button>
                         {% elif author.follow_status == "pending" %}
-                            <button class="follow-btn-instagram secondary" disabled>Requested</button>
+                            <button style="padding: 0.5rem 1.25rem; border-radius: 8px; font-weight: 600; font-size: 0.9rem; cursor: not-allowed; border: none; background: #c2410c; color: white; opacity: 0.9;" disabled>Requested</button>
                         {% else %}
-                            <button id="follow-btn-{{ author.id }}" class="follow-btn-instagram primary"
-                                    onclick="followAction('{{ author.id }}', 'follow')">Follow</button>
+                            <button id="follow-btn-{{ author.id }}" 
+                                    onclick="followAction('{{ author.id }}', 'follow')"
+                                    style="padding: 0.5rem 1.25rem; border-radius: 8px; font-weight: 600; font-size: 0.9rem; cursor: pointer; border: none; background: #4b5563; color: white; transition: all 0.2s ease;">Follow</button>
                         {% endif %}
                     </div>
                 </div>
@@ -284,12 +286,14 @@ async function followAction(authorId, action) {
     if (data.success) {
       if (action === 'follow') {
         followBtn.textContent = 'Requested';
-        followBtn.className = 'follow-btn-instagram secondary';
+        followBtn.style.background = '#c2410c';
+        followBtn.style.color = 'white';
         followBtn.disabled = true;
         followBtn.removeAttribute('onclick');
       } else {
         followBtn.textContent = 'Follow';
-        followBtn.className = 'follow-btn-instagram primary';
+        followBtn.style.background = '#4b5563';
+        followBtn.style.color = 'white';
         followBtn.disabled = false;
         followBtn.setAttribute('onclick', `followAction('${authorId}', 'follow')`);
       }

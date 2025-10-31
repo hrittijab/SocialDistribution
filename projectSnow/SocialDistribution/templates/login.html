@@ -17,7 +17,7 @@ The following written with completion assistance from Anysphere, Cursor: Given t
                 {% csrf_token %}
                 <div class="form-group" style="margin-bottom: 1.25rem;">
                     <label class="form-label" for="username" style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 500;">Username</label>
-                    <input type="text" id="username" name="username" class="form-input" placeholder="Enter your username" required style="width: 100%;">
+                    <input type="text" id="username" name="username" class="form-input" placeholder="Enter your username" value="{{ prefill_username|default:'' }}" required style="width: 100%;">
                 </div>
                 
                 <div class="form-group" style="margin-bottom: 1.25rem;">

@@ -9,6 +9,48 @@ The following written with completion assistance from Anysphere, Cursor: Given t
     <title>{% block title %}Social Distribution{% endblock %}</title>
     {% load static %}
     <link rel="stylesheet" href="{% static 'css/pastel-theme.css' %}">
+    <style>
+        .alert-container {
+            max-width: 960px;
+            margin: 1rem auto;
+            padding: 0 1.25rem;
+        }
+
+        .alert {
+            border-radius: 8px;
+            padding: 0.85rem 1.1rem;
+            margin-bottom: 0.75rem;
+            font-size: 0.95rem;
+            font-weight: 500;
+            border: 1px solid transparent;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+        }
+
+        .alert-success {
+            background: #edf7ed;
+            border-color: #c8e6c9;
+            color: #256029;
+        }
+
+        .alert-error,
+        .alert-danger {
+            background: #fdecea;
+            border-color: #f5c2c0;
+            color: #842029;
+        }
+
+        .alert-warning {
+            background: #fff4e5;
+            border-color: #fcd9b6;
+            color: #8a4b16;
+        }
+
+        .alert-info {
+            background: #e7f1ff;
+            border-color: #b6d4fe;
+            color: #084298;
+        }
+    </style>
     {% block extra_css %}{% endblock %}
 </head>
 <body>
@@ -59,6 +101,13 @@ The following written with completion assistance from Anysphere, Cursor: Given t
     </header>
 
     <main class="main-content">
+        {% if messages %}
+        <div class="alert-container">
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
         {% block content %}{% endblock %}
     </main>
 

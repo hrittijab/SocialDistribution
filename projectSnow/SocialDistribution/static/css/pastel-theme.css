@@ -314,7 +314,36 @@ body {
 }
 
 /* Form Elements */
-input, textarea {
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-bottom: 1.25rem;
+}
+
+.form-label {
+    display: block;
+    font-weight: 600;
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+    letter-spacing: 0.01em;
+}
+
+.form-input,
+.form-textarea,
+.form-select {
+    width: 100%;
+    max-width: 100%;
+}
+
+.form-textarea {
+    min-height: 160px;
+    resize: vertical;
+}
+
+input,
+textarea,
+select {
     padding: 0.75rem 1rem;
     border: 2px solid var(--pastel-border);
     border-radius: 8px;
@@ -325,11 +354,18 @@ input, textarea {
     font-family: 'Georgia', serif;
 }
 
-input:focus, textarea:focus {
+input:focus,
+textarea:focus,
+select:focus {
     outline: none;
     border-color: var(--primary);
     box-shadow: 0 0 0 3px rgba(141, 110, 99, 0.1);
     background: var(--very-light-beige);
+}
+
+input[type="file"].form-input {
+    padding: 0.55rem 0.75rem;
+    cursor: pointer;
 }
 
 /* Status Tags - Smaller with Distinct Colors */

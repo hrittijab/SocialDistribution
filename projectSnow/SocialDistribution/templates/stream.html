@@ -84,27 +84,27 @@ The following written with completion assistance from Anysphere, Cursor: Seems l
                         <!-- All Icons Grouped on Left -->
                         <div style="display: flex; align-items: center; gap: 1rem;">
                             <!-- Like -->
-                            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                <span id="like-count-display-{{ post.id }}" style="font-weight: 600; color: var(--text-primary); font-size: 0.95rem; {% if post.likes_count == 0 %}display: none;{% endif %}">
-                                    <span id="like-count-{{ post.id }}">{{ post.likes_count }}</span>
-                                </span>
-                                <button id="like-btn-{{ post.id }}" onclick="likePost('{{ post.id }}')" class="btn btn-primary like-btn-icon" style="padding: 0.65rem 1.25rem; font-size: 0.9rem; background: transparent; border: none; color: var(--dark-brown);">
+                            <div style="display: flex; align-items: center; gap: 0.2rem;">
+                                <button id="like-btn-{{ post.id }}" onclick="likePost('{{ post.id }}')" class="btn btn-primary like-btn-icon" style="padding: 0.45rem 0.75rem; font-size: 0.9rem; background: transparent; border: none; color: var(--dark-brown);">
                                     <svg id="like-icon-{{ post.id }}" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
                                     </svg>
                                 </button>
+                                <span id="like-count-display-{{ post.id }}" class="interaction-count {% if post.likes_count == 0 %}is-hidden{% endif %}">
+                                    <span id="like-count-{{ post.id }}">{{ post.likes_count }}</span>
+                                </span>
                             </div>
                             
                             <!-- Comment -->
-                            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                <span id="comment-count-display-{{ post.id }}" style="font-weight: 600; color: var(--text-primary); font-size: 0.95rem; {% if post.comments_count == 0 %}display: none;{% endif %}">
-                                    <span id="comment-count-{{ post.id }}">{{ post.comments_count }}</span>
-                                </span>
-                                <button onclick="openCommentsModal('{{ post.id }}', '{{ post.author.id }}')" class="btn btn-primary like-btn-icon" style="padding: 0.65rem 1.25rem; font-size: 0.9rem; background: transparent; color: var(--text-primary); border: none;">
+                            <div style="display: flex; align-items: center; gap: 0.2rem;">
+                                <button onclick="openCommentsModal('{{ post.id }}', '{{ post.author.id }}')" class="btn btn-primary like-btn-icon" style="padding: 0.45rem 0.75rem; font-size: 0.9rem; background: transparent; color: var(--text-primary); border: none;">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                                     </svg>
                                 </button>
+                                <span id="comment-count-display-{{ post.id }}" class="interaction-count {% if post.comments_count == 0 %}is-hidden{% endif %}">
+                                    <span id="comment-count-{{ post.id }}">{{ post.comments_count }}</span>
+                                </span>
                             </div>
                             
                             <!-- Share -->
@@ -173,6 +173,48 @@ The following written with completion assistance from Anysphere, Cursor: Seems l
     </div>
 </div>
 
+<style>
+    .interaction-count {
+        font-weight: 600;
+        color: var(--text-primary);
+        font-size: 0.95rem;
+    }
+
+    .interaction-count.is-hidden {
+        display: none;
+    }
+
+    .icon-button {
+        width: 30px;
+        height: 30px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 6px;
+        border: 1px solid var(--pastel-border);
+        background: transparent;
+        color: var(--text-primary);
+        transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+        padding: 0;
+        cursor: pointer;
+    }
+
+    .icon-button svg {
+        width: 14px;
+        height: 14px;
+    }
+
+    .icon-button.danger {
+        color: #ef4444;
+        border-color: #ef4444;
+    }
+
+    .icon-button.danger:hover {
+        background: #ef4444;
+        color: #ffffff;
+    }
+</style>
+
 <script>
 function getCookie(name) {
   let cookieValue = null;
@@ -187,6 +229,21 @@ function getCookie(name) {
     }
   }
   return cookieValue;
+}
+
+const loggedInAuthorId = "{{ user.author.id|escapejs }}";
+
+function extractUuid(identifier) {
+  if (!identifier) {
+    return null;
+  }
+
+  const withoutQuery = identifier.split('?')[0];
+  const parts = withoutQuery.split('/').filter(Boolean);
+  if (parts.length === 0) {
+    return withoutQuery;
+  }
+  return parts[parts.length - 1];
 }
 
 function likePost(postId) {
@@ -282,6 +339,17 @@ async function loadComments(postId, authorId) {
         const commentsList = document.getElementById('comments-list-modal');
         commentsList.innerHTML = '';
         
+        if (typeof data.count === 'number') {
+            const countDisplay = document.getElementById('comment-count-display-' + postId);
+            const countEl = document.getElementById('comment-count-' + postId);
+            if (countEl) {
+                countEl.textContent = data.count;
+                if (countDisplay) {
+                    countDisplay.style.display = data.count > 0 ? 'inline' : 'none';
+                }
+            }
+        }
+
         if (data.src && data.src.length > 0) {
             data.src.forEach(comment => {
                 const commentEl = createCommentElement(comment, postId, authorId);
@@ -297,28 +365,170 @@ async function loadComments(postId, authorId) {
 }
 
 function createCommentElement(comment, postId, authorId) {
+    const commentUuid = extractUuid(comment.id) || `comment-${Math.random().toString(36).slice(2)}`;
+    const commentAuthorUuid = extractUuid(comment.author && comment.author.id);
+    const userOwnsComment = loggedInAuthorId && commentAuthorUuid && loggedInAuthorId === commentAuthorUuid;
+    const likeCount = comment.likes && typeof comment.likes.count === 'number' ? comment.likes.count : 0;
+    const likeText = likeCount === 1 ? 'like' : 'likes';
+    const likeInfoDisplay = likeCount > 0 ? 'inline' : 'none';
+
     const div = document.createElement('div');
-    div.id = `comment-modal-${comment.id}`;
+    div.id = `comment-modal-${commentUuid}`;
+    div.dataset.postId = postId;
+    div.dataset.postAuthorId = authorId;
+    div.dataset.commentId = commentUuid;
     div.style.cssText = 'padding: 1rem; border-bottom: 1px solid var(--pastel-border); display: flex; gap: 0.75rem;';
     
-    const avatar = comment.author.profileImage || '';
-    const initials = comment.author.displayName ? comment.author.displayName.slice(0, 2).toUpperCase() : '??';
+    const avatar = comment.author && comment.author.profileImage ? comment.author.profileImage : '';
+    const initials = comment.author && comment.author.displayName ? comment.author.displayName.slice(0, 2).toUpperCase() : '??';
+    const svgFill = likeCount > 0 ? 'currentColor' : 'none';
     
+    const deleteButtonHtml = userOwnsComment
+        ? `<button onclick="deleteComment('${commentUuid}', '${postId}', '${authorId}')" class="icon-button danger" aria-label="Delete comment">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+           </button>`
+        : '';
+
     div.innerHTML = `
         <div style="flex-shrink: 0;">
-            ${avatar ? `<img src="${avatar}" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid var(--pastel-border);">` : 
+            ${avatar ? `<img src="${avatar}" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid var(--pastel-border);">` :
             `<div style="width: 40px; height: 40px; border-radius: 50%; background: var(--light-brown); display: flex; align-items: center; justify-content: center; font-size: 0.875rem; color: var(--dark-brown); font-weight: 700; border: 2px solid var(--pastel-border);">${initials}</div>`}
         </div>
         <div style="flex: 1; min-width: 0;">
-            <div style="margin-bottom: 0.25rem;">
-                <strong style="color: var(--text-primary); font-size: 0.9rem;">${comment.author.displayName || 'Anonymous'}</strong>
-                <span style="color: var(--text-muted); font-size: 0.8rem; margin-left: 0.5rem;">${formatDate(comment.published)}</span>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; gap: 0.75rem;">
+                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                    <strong style="color: var(--text-primary); font-size: 0.9rem;">${(comment.author && comment.author.displayName) || 'Anonymous'}</strong>
+                    <span style="color: var(--text-muted); font-size: 0.8rem;">${formatDate(comment.published)}</span>
+                    <span id="comment-like-info-${commentUuid}" style="color: var(--text-muted); font-size: 0.8rem; display: ${likeInfoDisplay};">
+                        • <span id="comment-like-count-${commentUuid}">${likeCount}</span> <span id="comment-like-text-${commentUuid}">${likeText}</span>
+                    </span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <button id="like-comment-btn-${commentUuid}" onclick="likeComment('${commentUuid}')" class="icon-button" aria-label="Like comment">
+                        <svg id="like-comment-icon-${commentUuid}" viewBox="0 0 24 24" fill="${svgFill}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                        </svg>
+                    </button>
+                    ${deleteButtonHtml}
+                </div>
             </div>
             <div style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; word-wrap: break-word;">${escapeHtml(comment.comment)}</div>
         </div>
     `;
     
     return div;
+}
+
+function likeComment(commentId) {
+    const likeBtn = document.getElementById('like-comment-btn-' + commentId);
+    const likeInfo = document.getElementById('comment-like-info-' + commentId);
+    const likeCountEl = document.getElementById('comment-like-count-' + commentId);
+    const likeTextEl = document.getElementById('comment-like-text-' + commentId);
+
+    if (!likeBtn) {
+        return;
+    }
+
+    likeBtn.disabled = true;
+    const icon = document.getElementById('like-comment-icon-' + commentId);
+    if (icon) {
+        icon.style.opacity = '0.5';
+    }
+
+    const csrftoken = getCookie('csrftoken');
+
+    fetch(`/api/comments/${commentId}/like/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrftoken
+        }
+    })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const likeCount = data.like_count;
+                if (likeCountEl) {
+                    likeCountEl.textContent = likeCount;
+                }
+                if (likeTextEl) {
+                    likeTextEl.textContent = likeCount === 1 ? 'like' : 'likes';
+                }
+
+                if (likeInfo) {
+                    likeInfo.style.display = likeCount > 0 ? 'inline' : 'none';
+                }
+
+                if (icon) {
+                    icon.style.opacity = '1';
+                    if (data.action === 'liked') {
+                        icon.setAttribute('fill', 'currentColor');
+                        likeBtn.style.background = '#ef4444';
+                        likeBtn.style.color = '#fff';
+                        likeBtn.style.borderColor = '#ef4444';
+                    } else {
+                        icon.setAttribute('fill', 'none');
+                        likeBtn.style.background = 'transparent';
+                        likeBtn.style.color = 'var(--text-primary)';
+                        likeBtn.style.borderColor = 'var(--pastel-border)';
+                    }
+                }
+            } else {
+                alert(data.message || 'Failed to like comment');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Failed to like comment: ' + error.message);
+        })
+        .finally(() => {
+            if (icon) {
+                icon.style.opacity = '1';
+            }
+            likeBtn.disabled = false;
+        });
+}
+
+async function deleteComment(commentId, postId = null, postAuthorId = null) {
+    if (!confirm('Delete this comment?')) {
+        return;
+    }
+
+    const csrftoken = getCookie('csrftoken');
+
+    try {
+        const response = await fetch(`/api/comments/${commentId}/delete/`, {
+            method: 'DELETE',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrftoken
+            }
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || 'Failed to delete comment');
+        }
+
+        const targetPostId = postId || currentPostId;
+        const targetAuthorId = postAuthorId || currentAuthorId;
+
+        if (targetPostId && targetAuthorId) {
+            await loadComments(targetPostId, targetAuthorId);
+        } else {
+            const commentElement = document.getElementById(`comment-modal-${commentId}`);
+            if (commentElement) {
+                commentElement.remove();
+            }
+        }
+    } catch (error) {
+        console.error('Error deleting comment:', error);
+        alert(error.message || 'Failed to delete comment');
+    }
 }
 
 function formatDate(dateString) {

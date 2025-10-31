@@ -52,9 +52,15 @@ Responses from ChatGPT: Seems like backend is not using API responses...edit to 
                     </a>
                 {% else %}
                     <button id="followBtn"
-                            class="btn {% if follow_status in 'accepted,pending' %}btn-secondary{% else %}btn-primary{% endif %}"
                             onclick="toggleFollow('{{ profile_author.id }}')"
-                            style="margin-left: auto;">
+                            style="margin-left: auto; padding: 0.75rem 1.5rem; border-radius: 8px; font-weight: 600; font-size: 0.95rem; cursor: pointer; border: none; transition: all 0.2s ease; white-space: nowrap;
+                            {% if follow_status == 'accepted' %}
+                                background: #92400e; color: white;
+                            {% elif follow_status == 'pending' %}
+                                background: #c2410c; color: white;
+                            {% else %}
+                                background: #4b5563; color: white;
+                            {% endif %}">
                         {% if follow_status == 'accepted' %}Unfollow
                         {% elif follow_status == 'pending' %}Pending...
                         {% else %}Follow
@@ -484,17 +490,17 @@ function toggleFollow(authorId) {
     .then(data => {
         if (data.success) {
             if (data.status === 'pending') {
-                btn.textContent = 'Pending';
-                btn.classList.remove('btn-primary');
-                btn.classList.add('btn-secondary');
+                btn.textContent = 'Pending...';
+                btn.style.background = '#c2410c';
+                btn.style.color = 'white';
             } else if (data.status === 'accepted') {
                 btn.textContent = 'Unfollow';
-                btn.classList.remove('btn-primary');
-                btn.classList.add('btn-secondary');
+                btn.style.background = '#92400e';
+                btn.style.color = 'white';
             } else {
                 btn.textContent = 'Follow';
-                btn.classList.remove('btn-secondary');
-                btn.classList.add('btn-primary');
+                btn.style.background = '#4b5563';
+                btn.style.color = 'white';
             }
         } else {
             alert(data.message || 'Failed to update follow status');
