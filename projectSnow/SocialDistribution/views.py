@@ -123,6 +123,7 @@ def stream_view(request):
     for post in posts:
         post.comments_count = post.comments.count()
         post.likes_count = post.likes.count()
+        post.rendered_content = post.render_content()
 
     return render(request, "stream.html", {
         "posts": posts,
@@ -437,6 +438,7 @@ class PostListCreateView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         serializer.save(author=author)
+        print(self.request.data)
 
 '''
     PostDetailView:

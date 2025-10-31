@@ -7,6 +7,7 @@ The following written with completion assistance from Anysphere, Cursor: Given t
 from rest_framework import serializers
 from .models import Author, Post, Entry, Comment, Like, Following
 from django.shortcuts import get_object_or_404, render
+import commonmark
 
 class AuthorSerializer(serializers.ModelSerializer):
     class Meta:
@@ -72,8 +73,11 @@ class PostSerializer(serializers.ModelSerializer):
         }
     
     def create(self, validated_data):
-        """Create and return a new post"""
-        return Post.objects.create(**validated_data)
+        """Create and return a new post, converting markdown if needed"""
+        post = Post.objects.create(**validated_data)
+        post.rendered_content = post.render_content()
+
+        return post
         
 
 

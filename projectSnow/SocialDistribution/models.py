@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.html import escape, linebreaks
 import commonmark
 import bleach
+import re
 
 
 '''
@@ -101,14 +102,26 @@ class Post(models.Model):
             renderer = commonmark.HtmlRenderer()
             ast = parser.parse(self.content or "")
             html = renderer.render(ast)
+
+            # Convert relative img src URLs to absolute MEDIA URLs
+            html = re.sub(
+                r'<img src="(?!https?:|data:)([^"]+)"',
+                rf'<img src="/{self._meta.model._meta.app_label}/{self.author.node_url}/img/\1"',
+                html
+            )
             # sanitize output
             html = bleach.clean(
                 html,
-                tags=['p', 'br', 'strong', 'em', 'ul', 'ol', 'li', 'a', 'code', 'pre', 'blockquote', 'h1', 'h2', 'h3'],
-                attributes={'a': ['href', 'title']},
+                tags=['p', 'br', 'strong', 'em', 'ul', 'ol', 'li', 'a', 'code', 'pre', 'blockquote', 'h1', 'h2', 'h3', 'img'],
+                attributes={
+                    'a': ['href', 'title'],
+                    'img': {'src', 'alt', 'title'}
+                    },
+                    protocols=['http', 'https', 'data',], #allow linked and base64 images
                 strip=True
             )
             return html
+        
         elif self.content_type == 'text/plain':
             return linebreaks(escape(self.content or ""))
         else:
