@@ -73,23 +73,4 @@ urlpatterns = [
     # Liked API (local endpoints - Part 1)
     path('api/authors/<uuid:author_id>/liked/', views.author_liked_list_api, name='author-liked-list-api'),
     path('api/authors/<uuid:author_id>/liked/<uuid:like_id>/', views.author_liked_detail_api, name='author-liked-detail-api'),
-    
-    # ========== ADDITIONAL REQUIRED ENDPOINTS FOR COMPLETE SPECIFICATION ==========
-    
-    # Comments API - Additional endpoints
-    path('api/entries/<path:entry_fqid>/comments/', views.comments_by_entry_fqid_api, name='comments-by-entry-fqid-api'),
-    path('api/authors/<uuid:author_id>/entries/<uuid:post_id>/comment/<path:comment_fqid>/', views.comment_by_fqid_api, name='comment-by-fqid-api'),
-    
-    # Commented API - Additional endpoints (POST for creating comments)
-    path('api/authors/<uuid:author_id>/commented/create/', views.commented_create_api, name='commented-create-api'),
-    path('api/authors/<path:author_fqid>/commented/', views.commented_by_fqid_api, name='commented-by-fqid-api'),
-    path('api/commented/<path:comment_fqid>/', views.comment_detail_by_fqid_api, name='comment-detail-by-fqid-api'),
-    
-    # Likes API - Additional endpoints
-    path('api/entries/<path:entry_fqid>/likes/', views.likes_by_entry_fqid_api, name='likes-by-entry-fqid-api'),
-    path('api/authors/<uuid:author_id>/entries/<uuid:post_id>/comments/<path:comment_fqid>/likes/', views.comment_likes_by_fqid_api, name='comment-likes-by-fqid-api'),
-    
-    # Liked API - Additional endpoints
-    path('api/authors/<path:author_fqid>/liked/', views.liked_by_fqid_api, name='liked-by-fqid-api'),
-    path('api/liked/<path:like_fqid>/', views.like_detail_by_fqid_api, name='like-detail-by-fqid-api'),
 ]
