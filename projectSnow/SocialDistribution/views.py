@@ -5,9 +5,7 @@ The following written with completion assistance from Anysphere, Cursor: The fol
 The following written with completion assistance from Anysphere, Cursor: view all comments doesnt work after the latest pull
 The following written with completion assistance from Anysphere, Cursor: post like seem to work but the comment like doesnt. 
 The following written with completion assistance from Anysphere, Cursor: check that the front end is talking to the apis and remove/edit duplications
-The following written with completion assistance from Anysphere, Cursor: help me implement the inbox related api endpoints for comments and likes. add anything else that is  missing from the above requirements. (25October)
-The following written with completion assistance from Anysphere, Cursor: these are the inbox api specifications is everything implemented? correct and add anything that still needs to be added. (28 October)
-ChatGPT 5, OpenAI, 2025-10-30, https://chatgpt.com/c/6904105b-4954-8323-99af-5d52c9766a51
+
 """
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
@@ -16,12 +14,11 @@ from django.contrib.auth.models import User
 from django.views.decorators.http import require_POST
 from django.contrib import messages
 from rest_framework import generics, permissions, status
-from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from django.http import JsonResponse
 from .models import Author, Post, Comment, Like, Following
 from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer, CommentsSerializer, LikesSerializer, AuthorWriteSerializer
-from .visibility_utils import get_visible_entries, can_access_post_comments_likes
+from .visibility_utils import get_visible_entries
 from django.core.exceptions import ObjectDoesNotExist
 
 
@@ -124,7 +121,6 @@ def stream_view(request):
     for post in posts:
         post.comments_count = post.comments.count()
         post.likes_count = post.likes.count()
-        post.rendered_content = post.render_content()
 
     return render(request, "stream.html", {
         "posts": posts,
@@ -232,7 +228,6 @@ def entry_detail_view(request, author_id, post_id):
         "post": entry,
         "author": author,
         "comments": comments,
-        "rendered_content": entry.render_content()
     })
 
 
@@ -431,17 +426,13 @@ class AuthorDetailView(generics.RetrieveUpdateDestroyAPIView):
 '''
 class PostListCreateView(generics.ListCreateAPIView):
     serializer_class = PostSerializer
-    permission_classes = [permissions.IsAuthenticated]
-    
+
     def get_queryset(self):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         return Post.objects.filter(author=author).order_by('-published')
 
     def perform_create(self, serializer):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
-        user = self.request.user
-        if not hasattr(user, 'author') or user.author != author:
-            raise PermissionDenied("You cannot create posts for other authors.")
         serializer.save(author=author)
 
 '''
@@ -452,30 +443,17 @@ class PostListCreateView(generics.ListCreateAPIView):
 '''
 class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = PostSerializer
-    permission_classes = [permissions.IsAuthenticated]
-    
+
     def get_queryset(self):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         return Post.objects.filter(author=author)
     
-    def perform_update(self, serializer):
-        post = self.get_object()
-        user = self.request.user
-        if not user.is_superuser:
-            if not hasattr(user, 'author') or user.author != post.author:
-                raise PermissionDenied("Cannot edit another author's post")
-        serializer.save()
-    
     def perform_destroy(self, instance):
-        user = self.request.user
-        if user.is_superuser:
+        if self.request.user.is_superuser:
             instance.delete()
         else:
-            if hasattr(user, 'author') and user.author == instance.author:
-                instance.visibility = 'DELETED'
-                instance.save(update_fields=['visibility'])
-            else:
-                raise PermissionDenied("Cannot delete another author's post")
+            instance.visibility = 'DELETED'
+            instance.save(update_fields=['visibility'])
         
 
 class VisibleEntriesView(generics.ListAPIView):
@@ -499,42 +477,7 @@ class CommentListView(generics.ListAPIView):
             post = get_object_or_404(Post, pk=self.kwargs['post_id'], author=author)
         else:
             post = get_object_or_404(Post, pk=self.kwargs['post_id'])
-        # Get all comments on the post
-        comments = Comment.objects.filter(post=post).order_by('-published')
-        
-        # Filter comments based on visibility rules:
-        # * public posts: all comments visible
-        # * unlisted posts: all comments visible  
-        # * friends-only posts: only comments by friends or comment authors
-        if post.visibility in [Post.PUBLIC, Post.UNLISTED]:
-            return comments
-        
-        if post.visibility == Post.FRIENDS:
-            # For friends-only posts, filter comments
-            if not self.request.user.is_authenticated or not hasattr(self.request.user, 'author'):
-                return Comment.objects.none()
-            
-            viewer_author = self.request.user.author
-            
-            # Show comments if:
-            # 1. Viewer is the post author
-            # 2. Viewer is a friend of the post author
-            # 3. Viewer is the comment author
-            if viewer_author == post.author:
-                return comments
-            
-            # Check if viewer is a friend of the post author
-            follows = Following.objects.filter(follower=viewer_author, followee=post.author, status="accepted").exists()
-            followed_by = Following.objects.filter(follower=post.author, followee=viewer_author, status="accepted").exists()
-            is_friend = follows and followed_by
-            
-            if is_friend:
-                return comments
-            
-            # Show only comments by the viewer
-            return comments.filter(author=viewer_author)
-        
-        return Comment.objects.none()
+        return Comment.objects.filter(post=post).order_by('-published')
 
 
 class CommentCreateView(generics.CreateAPIView):
@@ -544,37 +487,6 @@ class CommentCreateView(generics.CreateAPIView):
     def perform_create(self, serializer):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         post = get_object_or_404(Post, pk=self.kwargs['post_id'])
-        
-        # Check if user has permission to comment on this post
-        # Users can comment on:
-        # - Public posts (anyone can comment)
-        # - Unlisted posts (anyone can comment)
-        # - Friends-only posts (only friends and the post author can comment)
-        # - Deleted posts (no one can comment)
-        
-        if post.visibility == Post.DELETED:
-            from rest_framework.exceptions import PermissionDenied
-            raise PermissionDenied("Cannot comment on deleted posts")
-        
-        # For friends-only posts, check if user is a friend
-        if post.visibility == Post.FRIENDS:
-            if not self.request.user.is_authenticated or not hasattr(self.request.user, 'author'):
-                from rest_framework.exceptions import PermissionDenied
-                raise PermissionDenied("Must be logged in and friends with post author to comment on friends-only posts")
-            
-            viewer_author = self.request.user.author
-            
-            # Can comment if user is the post author
-            if viewer_author != post.author:
-                # Check if user is a friend of the post author
-                follows = Following.objects.filter(follower=viewer_author, followee=post.author, status="accepted").exists()
-                followed_by = Following.objects.filter(follower=post.author, followee=viewer_author, status="accepted").exists()
-                is_friend = follows and followed_by
-                
-                if not is_friend:
-                    from rest_framework.exceptions import PermissionDenied
-                    raise PermissionDenied("Must be friends with post author to comment on friends-only posts")
-        
         serializer.save(author=author, post=post)
 
 
@@ -586,10 +498,6 @@ class PostLikesView(generics.ListAPIView):
     def get_queryset(self):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         post = get_object_or_404(Post, pk=self.kwargs['post_id'], author=author)
-        # Check visibility: likes are only sent for public and unlisted entries
-        if post.visibility not in [Post.PUBLIC, Post.UNLISTED]:
-            return Like.objects.none()
-        
         return Like.objects.filter(post=post).order_by('-published')
 
 
@@ -646,36 +554,28 @@ def like_post_api(request):
     import json
     try:
         data = json.loads(request.body)
-    except json.JSONDecodeError:
-        return JsonResponse({'error': 'Invalid JSON'}, status=400)
-    
-    post_id = data.get('post_id')
-    
-    if not hasattr(request.user, 'author'):
-        return JsonResponse({'error': 'Author profile required'}, status=403)
-    
-    if not post_id:
-        return JsonResponse({'error': 'Missing post_id'}, status=400)
-    
-    try:
+        post_id = data.get('post_id')
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
         post = get_object_or_404(Post, pk=post_id)
-    except Exception:
-        return JsonResponse({'error': 'Invalid post ID'}, status=400)
-    
-    author = request.user.author
-    
-    like, created = Like.objects.get_or_create(
-        author=author,
-        post=post
-    )
-    
-    if not created:
-        like.delete()
+        author = request.user.author
+        
+        like, created = Like.objects.get_or_create(
+            author=author,
+            post=post
+        )
+        
+        if not created:
+            like.delete()
+            new_count = post.likes.count()
+            return JsonResponse({'success': True, 'action': 'unliked', 'like_count': new_count})
+        
         new_count = post.likes.count()
-        return JsonResponse({'success': True, 'action': 'unliked', 'like_count': new_count})
-    
-    new_count = post.likes.count()
-    return JsonResponse({'success': True, 'action': 'liked', 'like_count': new_count})
+        return JsonResponse({'success': True, 'action': 'liked', 'like_count': new_count})
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
 
 @login_required
 @require_POST
@@ -723,93 +623,94 @@ def create_comment_api(request):
     import json
     try:
         data = json.loads(request.body)
-    except json.JSONDecodeError:
-        return JsonResponse({'error': 'Invalid JSON'}, status=400)
-    
-    post_id = data.get('post_id')
-    comment_text = data.get('comment')
-    
-    if not hasattr(request.user, 'author'):
-        return JsonResponse({'error': 'Author profile required'}, status=403)
-    
-    if not post_id or not comment_text:
-        return JsonResponse({'error': 'Missing post_id or comment'}, status=400)
-    
-    if not comment_text.strip():
-        return JsonResponse({'error': 'Comment cannot be empty'}, status=400)
-    
-    try:
+        post_id = data.get('post_id')
+        comment_text = data.get('comment')
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        if not post_id or not comment_text:
+            return JsonResponse({'success': False, 'message': 'Missing post_id or comment'})
+        
         post = get_object_or_404(Post, pk=post_id)
-    except Exception:
-        return JsonResponse({'error': 'Invalid post ID'}, status=400)
-    
-    author = request.user.author
-    
-    comment = Comment.objects.create(
-        author=author,
-        post=post,
-        comment=comment_text,
-        content_type='text/plain'
-    )
-    
-    return JsonResponse({
-        'success': True, 
-        'comment_id': str(comment.id),
-        'comment': {
-            'id': str(comment.id),
-            'author_name': author.author_name,
-            'comment': comment.comment,
-            'published': comment.published.isoformat(),
-            'likes_count': 0
-        },
-        'new_comment_count': post.comments.count()
-    })
+        author = request.user.author
+        
+        comment = Comment.objects.create(
+            author=author,
+            post=post,
+            comment=comment_text,
+            content_type='text/plain'
+        )
+        
+        return JsonResponse({
+            'success': True, 
+            'comment_id': str(comment.id),
+            'comment': {
+                'id': str(comment.id),
+                'author_name': author.author_name,
+                'comment': comment.comment,
+                'published': comment.published.isoformat(),
+                'likes_count': 0
+            },
+            'new_comment_count': post.comments.count()
+        })
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
 
 @login_required
 def delete_comment_api(request, comment_id):
     if request.method != 'DELETE':
-        return JsonResponse({'error': 'Invalid method'}, status=405)
-    
-    if not hasattr(request.user, 'author'):
-        return JsonResponse({'error': 'Author profile required'}, status=403)
+        return JsonResponse({'success': False, 'message': 'Invalid method'})
     
     try:
         comment = get_object_or_404(Comment, pk=comment_id)
-    except Exception:
-        return JsonResponse({'error': 'Comment not found'}, status=404)
-    
-    if comment.author != request.user.author:
-        return JsonResponse({'error': 'Permission denied'}, status=403)
-    
-    comment.delete()
-    return JsonResponse({'success': True})
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        if comment.author != request.user.author:
+            return JsonResponse({'success': False, 'message': 'Permission denied'})
+        
+        comment.delete()
+        return JsonResponse({'success': True})
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
 
 
 @login_required
 @require_POST
 def like_comment_api(request, comment_id):
     """Like a comment"""
-    if not hasattr(request.user, 'author'):
-        return JsonResponse({'error': 'Author profile required'}, status=403)
-    
     try:
+        print(f"Like comment API called - User: {request.user}, Comment ID: {comment_id}")
+        
+        if not hasattr(request.user, 'author'):
+            print("User has no author profile")
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
         comment = get_object_or_404(Comment, pk=comment_id)
-    except Exception:
-        return JsonResponse({'error': 'Comment not found'}, status=404)
-    
-    # Check if already liked
-    existing_like = Like.objects.filter(author=request.user.author, comment=comment).first()
-    if existing_like:
-        return JsonResponse({'error': 'Already liked this comment'}, status=400)
-    
-    # Create new like
-    like = Like.objects.create(
-        author=request.user.author,
-        comment=comment
-    )
-    
-    new_count = comment.likes.count()
-    return JsonResponse({'success': True, 'like_id': str(like.id), 'like_count': new_count, 'message': 'Comment liked successfully'})
+        print(f"Comment found: {comment.id}")
+        
+        # Check if already liked
+        existing_like = Like.objects.filter(author=request.user.author, comment=comment).first()
+        if existing_like:
+            print("Already liked this comment")
+            return JsonResponse({'success': False, 'message': 'Already liked this comment'})
+        
+        # Create new like
+        like = Like.objects.create(
+            author=request.user.author,
+            comment=comment
+        )
+        print(f"Like created: {like.id}")
+        
+        new_count = comment.likes.count()
+        return JsonResponse({'success': True, 'like_id': str(like.id), 'like_count': new_count, 'message': 'Comment liked successfully'})
+    except Exception as e:
+        print(f"Error liking comment: {e}")
+        import traceback
+        traceback.print_exc()
+        return JsonResponse({'success': False, 'message': str(e)})
 
 
 def author_public_profile(request, author_id):
@@ -837,12 +738,414 @@ def author_public_profile(request, author_id):
         model = Author
         fields = ["author_name", "github", "profile_image"]
 
-# ========== MISSING API ENDPOINTS FOR COMPLETE SPECIFICATION ==========
+@login_required
+def add_comment_view(request, author_id, post_id):
+    """Fallback redirect for comment submission (actual creation handled by API)"""
+    return redirect('entry-detail', author_id=author_id, post_id=post_id)
+
+
+@login_required
+def authors_list_view(request):
+    """List all authors with their follow status for current user"""
+    if not hasattr(request.user, 'author'):
+        messages.error(request, "You need to create an author profile first.")
+        return redirect('home')
+
+    current_author = request.user.author
+    authors = Author.objects.exclude(id=current_author.id)
+    following_map = {
+        f.followee.id: f.status
+        for f in Following.objects.filter(follower=current_author)
+    }
+    for author in authors:
+        my_status = following_map.get(author.id)
+        reverse = Following.objects.filter(
+            follower=author, followee=current_author, status='accepted'
+        ).exists()
+
+        if my_status == "accepted" and reverse:
+            author.follow_status = "friends"
+        else:
+            author.follow_status = my_status or "none"
+
+    return render(request, 'authors_list.html', {'authors': authors})
+
+
+@login_required
+@require_POST
+def accept_follow_request(request, pk):
+    try:
+        follow_req = get_object_or_404(Following, id=pk)
+
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({"success": False, "error": "Author profile required"}, status=400)
+
+        if follow_req.followee != request.user.author:
+            return JsonResponse({"success": False, "error": "Permission denied"}, status=403)
+
+        follow_req.status = "accepted"
+        reciprocal = Following.objects.filter(
+            follower=follow_req.followee,
+            followee=follow_req.follower,
+            status="accepted"
+        ).first()
+        if reciprocal:
+            follow_req.friend = True
+            reciprocal.friend = True
+            reciprocal.save()
+
+        follow_req.save()
+        return JsonResponse({"success": True, "message": "Follow request accepted."})
+
+    except Following.DoesNotExist:
+        return JsonResponse({"success": False, "error": "Follow request not found."}, status=404)
+    except Exception as e:
+        import traceback
+        print("ERROR in accept_follow_request:", traceback.format_exc())  # log to console
+        return JsonResponse({"success": False, "error": str(e)}, status=500)
+
+
+# Reject a follow request
+@login_required
+@require_POST
+def reject_follow_request(request, pk):
+    try:
+        follow_req = get_object_or_404(Following, id=pk)
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({"error": "Author profile required"}, status=400)
+        
+        if follow_req.followee != request.user.author:
+            return JsonResponse({"error": "Permission denied"}, status=403)
+        
+        follow_req.status = "rejected"
+        follow_req.save()
+        return JsonResponse({"detail": "Follow request rejected"})
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
+
+# Unfollow someone you follow
+@login_required
+@require_POST
+def unfollow(request, pk):
+    follow_req = get_object_or_404(Following, id=pk)
+    follow_req.delete()
+    return JsonResponse({"detail": "Unfollowed successfully"})
+
+
+# ========== API Views ==========
+
+class AuthorListView(generics.ListCreateAPIView):
+    queryset = Author.objects.all()
+    serializer_class = AuthorSerializer
+
+
+class AuthorDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Author.objects.all()
+    serializer_class = AuthorSerializer
+
+'''
+    PostListCreateView:
+    - Ensures all post creation and retrieval is scoped to a specific author.
+    - Prevents corss-author data leaks by always filtering through the URL's author_id.
+    - Centralizes author-post ownership logic to maintain consistent behaviour.
+'''
+class PostListCreateView(generics.ListCreateAPIView):
+    serializer_class = PostSerializer
+
+    def get_queryset(self):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        return Post.objects.filter(author=author).order_by('-published')
+
+    def perform_create(self, serializer):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        serializer.save(author=author)
+
+'''
+    PostDetailView:
+    Provides controlled access to individual posts while preserving data integrity.
+    Implements soft-deletion for regular users to keep references valid, 
+    while allowing superusers to fully remove posts when required.
+'''
+class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = PostSerializer
+
+    def get_queryset(self):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        return Post.objects.filter(author=author)
+    
+    def perform_destroy(self, instance):
+        if self.request.user.is_superuser:
+            instance.delete()
+        else:
+            instance.visibility = 'DELETED'
+            instance.save(update_fields=['visibility'])
+        
+
+class VisibleEntriesView(generics.ListAPIView):
+    serializer_class = EntrySerializer
+    permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        viewer = self.request.user if self.request.user.is_authenticated else None
+        return get_visible_entries(viewer, author)
+
+
+# Comment API Views
+class CommentListView(generics.ListAPIView):
+    """Get comments on a specific post"""
+    serializer_class = CommentSerializer
+
+    def get_queryset(self):
+        if 'author_id' in self.kwargs:
+            author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+            post = get_object_or_404(Post, pk=self.kwargs['post_id'], author=author)
+        else:
+            post = get_object_or_404(Post, pk=self.kwargs['post_id'])
+        return Comment.objects.filter(post=post).order_by('-published')
+
+
+class CommentCreateView(generics.CreateAPIView):
+    """Create a comment on a post"""
+    serializer_class = CommentSerializer
+
+    def perform_create(self, serializer):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        post = get_object_or_404(Post, pk=self.kwargs['post_id'])
+        serializer.save(author=author, post=post)
+
+
+# Like API Views  
+class PostLikesView(generics.ListAPIView):
+    """Get all likes on a post"""
+    serializer_class = LikeSerializer
+
+    def get_queryset(self):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        post = get_object_or_404(Post, pk=self.kwargs['post_id'], author=author)
+        return Like.objects.filter(post=post).order_by('-published')
+
+
+class LikeCreateView(generics.CreateAPIView):
+    """Create a like on a post or comment"""
+    serializer_class = LikeSerializer
+    
+    def perform_create(self, serializer):
+        author = get_object_or_404(Author, pk=self.kwargs['author_id'])
+        
+        # Determine if liking a post or comment
+        post_id = self.request.data.get('post_id')
+        comment_id = self.request.data.get('comment_id')
+        
+        if post_id:
+            post = get_object_or_404(Post, pk=post_id)
+            serializer.save(author=author, post=post)
+        elif comment_id:
+            comment = get_object_or_404(Comment, pk=comment_id)
+            serializer.save(author=author, comment=comment)
+        else:
+            raise ValueError("Must specify either post_id or comment_id")
+
+
+'''
+    FollowingListView is the page to view the DRF API endpoint for following.
+    The URL for this List View is api/authors/<uuid:author_id>/following/.
+    It lists all the authors that the author with the corresponding author id is following
+'''
+class FollowingListView(generics.ListCreateAPIView):
+    serializer_class = FollowingSerializer
+    queryset = Following.objects.all()
+
+    def get_queryset(self):
+        author_id = self.kwargs['author_id']
+        return Following.objects.filter(follower__id=author_id, status='accepted')
+
+'''
+    FollowersListView is the page to view the DRF API endpoint for followers.
+    The URL for this List View is api/authors/<uuid:author_id>/followers/.
+    It lists all the authors followers
+'''
+class FollowersListView(generics.ListAPIView):
+    serializer_class = FollowingSerializer
+    queryset = Following.objects.all()
+
+    def get_queryset(self):
+        author_id = self.kwargs['author_id']
+        return Following.objects.filter(followee__id=author_id, status='accepted')
+
+@login_required
+@require_POST
+def like_post_api(request):
+    import json
+    try:
+        data = json.loads(request.body)
+        post_id = data.get('post_id')
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        post = get_object_or_404(Post, pk=post_id)
+        author = request.user.author
+        
+        like, created = Like.objects.get_or_create(
+            author=author,
+            post=post
+        )
+        
+        if not created:
+            like.delete()
+            new_count = post.likes.count()
+            return JsonResponse({'success': True, 'action': 'unliked', 'like_count': new_count})
+        
+        new_count = post.likes.count()
+        return JsonResponse({'success': True, 'action': 'liked', 'like_count': new_count})
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
+
+@login_required
+@require_POST
+def follow_author_api(request):
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'message': 'Invalid method'})
+    
+    import json
+    try:
+        data = json.loads(request.body)
+        author_id = data.get('author_id')
+        action = data.get('action')
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        followee = get_object_or_404(Author, pk=author_id)
+        follower = request.user.author
+        
+        if action == 'follow':
+            following, created = Following.objects.get_or_create(
+                follower=follower,
+                followee=followee,
+                defaults={'status': 'pending'}
+            )
+            return JsonResponse({
+                'success': True, 
+                'action': 'followed',
+                'status': following.status
+            })
+        elif action == 'unfollow':
+            Following.objects.filter(
+                follower=follower,
+                followee=followee
+            ).delete()
+            return JsonResponse({'success': True, 'action': 'unfollowed', 'status': None})
+        
+        return JsonResponse({'success': False, 'message': 'Invalid action'})
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
+
+@login_required
+@require_POST
+def create_comment_api(request):
+    import json
+    try:
+        data = json.loads(request.body)
+        post_id = data.get('post_id')
+        comment_text = data.get('comment')
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        if not post_id or not comment_text:
+            return JsonResponse({'success': False, 'message': 'Missing post_id or comment'})
+        
+        post = get_object_or_404(Post, pk=post_id)
+        author = request.user.author
+        
+        comment = Comment.objects.create(
+            author=author,
+            post=post,
+            comment=comment_text,
+            content_type='text/plain'
+        )
+        
+        return JsonResponse({
+            'success': True, 
+            'comment_id': str(comment.id),
+            'comment': {
+                'id': str(comment.id),
+                'author_name': author.author_name,
+                'comment': comment.comment,
+                'published': comment.published.isoformat(),
+                'likes_count': 0
+            },
+            'new_comment_count': post.comments.count()
+        })
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
+
+@login_required
+def delete_comment_api(request, comment_id):
+    if request.method != 'DELETE':
+        return JsonResponse({'success': False, 'message': 'Invalid method'})
+    
+    try:
+        comment = get_object_or_404(Comment, pk=comment_id)
+        
+        if not hasattr(request.user, 'author'):
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        if comment.author != request.user.author:
+            return JsonResponse({'success': False, 'message': 'Permission denied'})
+        
+        comment.delete()
+        return JsonResponse({'success': True})
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
+
+
+@login_required
+@require_POST
+def like_comment_api(request, comment_id):
+    """Like a comment"""
+    try:
+        print(f"Like comment API called - User: {request.user}, Comment ID: {comment_id}")
+        
+        if not hasattr(request.user, 'author'):
+            print("User has no author profile")
+            return JsonResponse({'success': False, 'message': 'Author profile required'})
+        
+        comment = get_object_or_404(Comment, pk=comment_id)
+        print(f"Comment found: {comment.id}")
+        
+        # Check if already liked
+        existing_like = Like.objects.filter(author=request.user.author, comment=comment).first()
+        if existing_like:
+            print("Already liked this comment")
+            return JsonResponse({'success': False, 'message': 'Already liked this comment'})
+        
+        # Create new like
+        like = Like.objects.create(
+            author=request.user.author,
+            comment=comment
+        )
+        print(f"Like created: {like.id}")
+        
+        new_count = comment.likes.count()
+        return JsonResponse({'success': True, 'like_id': str(like.id), 'like_count': new_count, 'message': 'Comment liked successfully'})
+    except Exception as e:
+        print(f"Error liking comment: {e}")
+        import traceback
+        traceback.print_exc()
+        return JsonResponse({'success': False, 'message': str(e)})
+
+
+# ==================== COMMENTED API (LOCAL ENDPOINTS) ====================
 
 def author_commented_list_api(request, author_id):
     """
     GET /api/authors/{AUTHOR_SERIAL}/commented
-    [local] Get list of comments by author
+    [local] Get a list of comments by AUTHOR_SERIAL on any entry
+    Returns a list of comment objects, paginated
     """
     try:
         author = get_object_or_404(Author, pk=author_id)
@@ -863,14 +1166,15 @@ def author_commented_list_api(request, author_id):
             comments_data.append(comment_obj)
         
         return JsonResponse(comments_data, safe=False)
-    except Exception:
-        return JsonResponse({'error': 'Author not found'}, status=404)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
 
 
 def author_commented_detail_api(request, author_id, comment_id):
     """
     GET /api/authors/{AUTHOR_SERIAL}/commented/{COMMENT_SERIAL}
-    [local] Get specific comment by author
+    [local] Get a single comment by AUTHOR_SERIAL
+    Returns a comment object
     """
     try:
         author = get_object_or_404(Author, pk=author_id)
@@ -888,14 +1192,17 @@ def author_commented_detail_api(request, author_id, comment_id):
         }
         
         return JsonResponse(comment_data)
-    except Exception:
-        return JsonResponse({'error': 'Comment not found'}, status=404)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=404)
 
+
+# ==================== LIKED API (LOCAL ENDPOINTS) ====================
 
 def author_liked_list_api(request, author_id):
     """
     GET /api/authors/{AUTHOR_SERIAL}/liked
-    [local] Get list of likes by author
+    [local] "Things Liked By Author" - Get a list of likes by AUTHOR_SERIAL
+    Returns a likes object with pagination
     """
     try:
         author = get_object_or_404(Author, pk=author_id)
@@ -904,31 +1211,32 @@ def author_liked_list_api(request, author_id):
         likes_data = {
             "type": "likes",
             "id": f"{author.get_url()}/liked",
+            "web": f"{author.node_url}/authors/{author.author_name}/liked",
             "page_number": 1,
-            "size": 5,
+            "size": 50,
             "count": Like.objects.filter(author=author).count(),
             "src": []
         }
         
         for like in likes:
-            like_obj = {
+            likes_data["src"].append({
                 "type": "like",
                 "author": AuthorSerializer(like.author).data,
                 "published": like.published.isoformat(),
                 "id": like.get_url(),
                 "object": like.get_object_url()
-            }
-            likes_data["src"].append(like_obj)
+            })
         
         return JsonResponse(likes_data)
-    except Exception:
-        return JsonResponse({'error': 'Author not found'}, status=404)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
 
 
 def author_liked_detail_api(request, author_id, like_id):
     """
     GET /api/authors/{AUTHOR_SERIAL}/liked/{LIKE_SERIAL}
-    [local] Get specific like by author
+    [local] Get a single like by AUTHOR_SERIAL
+    Returns a like object
     """
     try:
         author = get_object_or_404(Author, pk=author_id)
@@ -943,386 +1251,10 @@ def author_liked_detail_api(request, author_id, like_id):
         }
         
         return JsonResponse(like_data)
-    except Exception:
-        return JsonResponse({'error': 'Like not found'}, status=404)
-
-
-def comments_by_entry_fqid_api(request, entry_fqid):
-    """
-    GET /api/entries/{ENTRY_FQID}/comments
-    [local] Get comments on entry by FQID
-    """
-    try:
-        # Parse FQID to extract post ID
-        # FQID format: http://node/api/authors/{author_id}/entries/{post_id}
-        if '/entries/' in entry_fqid:
-            post_id = entry_fqid.split('/entries/')[-1]
-            post = get_object_or_404(Post, pk=post_id)
-        else:
-            return JsonResponse({'error': 'Invalid FQID format'}, status=400)
-    except Exception:
-        return JsonResponse({'error': 'Post not found'}, status=404)
-    
-    # Check visibility: comments are only sent if:
-    # * public
-    # * unlisted  
-    # * friends-only and sending it to a friend
-    if not can_access_post_comments_likes(request.user, post):
-        return JsonResponse({
-            "type": "comments",
-            "id": f"{post.get_url()}/comments",
-            "web": f"{post.get_web_url()}",
-            "page_number": 1,
-            "size": 5,
-            "count": 0,
-            "src": []
-        })
-    
-    comments = post.comments.all().order_by('-published')[:5]
-    
-    comments_data = {
-        "type": "comments",
-        "id": f"{post.get_url()}/comments",
-        "web": f"{post.get_web_url()}",
-        "page_number": 1,
-        "size": 5,
-        "count": post.comments.count(),
-        "src": []
-    }
-    
-    for comment in comments:
-        comment_obj = {
-            "type": "comment",
-            "author": AuthorSerializer(comment.author).data,
-            "comment": comment.comment,
-            "contentType": comment.content_type,
-            "published": comment.published.isoformat(),
-            "id": comment.get_url(),
-            "entry": comment.post.get_url(),
-            "web": comment.get_web_url(),
-            "likes": {
-                "type": "likes",
-                "id": f"{comment.get_url()}/likes",
-                "web": f"{comment.get_web_url()}/likes",
-                "page_number": 1,
-                "size": 50,
-                "count": comment.likes.count(),
-                "src": []
-            }
-        }
-        comments_data["src"].append(comment_obj)
-    
-    return JsonResponse(comments_data)
-
-
-def comment_by_fqid_api(request, author_id, post_id, comment_fqid):
-    """
-    GET /api/authors/{AUTHOR_SERIAL}/entries/{ENTRY_SERIAL}/comment/{REMOTE_COMMENT_FQID}
-    [local, remote] Get specific comment by FQID
-    """
-    try:
-        # Parse comment FQID to extract comment ID
-        if '/commented/' in comment_fqid:
-            comment_id = comment_fqid.split('/commented/')[-1]
-            comment = get_object_or_404(Comment, pk=comment_id)
-            
-            comment_data = {
-                "type": "comment",
-                "author": AuthorSerializer(comment.author).data,
-                "comment": comment.comment,
-                "contentType": comment.content_type,
-                "published": comment.published.isoformat(),
-                "id": comment.get_url(),
-                "entry": comment.post.get_url(),
-                "web": comment.get_web_url()
-            }
-            
-            return JsonResponse(comment_data)
-        else:
-            return JsonResponse({'error': 'Invalid comment FQID format'}, status=400)
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=404)
 
 
-@login_required
-def commented_create_api(request, author_id):
-    """
-    POST /api/authors/{AUTHOR_SERIAL}/commented
-    [local] Create comment via commented endpoint
-    """
-    import json
-    try:
-        data = json.loads(request.body)
-    except json.JSONDecodeError:
-        return JsonResponse({'error': 'Invalid JSON'}, status=400)
-    
-    if not hasattr(request.user, 'author'):
-        return JsonResponse({'error': 'Author profile required'}, status=403)
-    
-    if data.get('type') != 'comment':
-        return JsonResponse({'error': 'Object type must be comment'}, status=400)
-    
-    # Extract post ID from entry field
-    entry_url = data.get('entry')
-    if not entry_url:
-        return JsonResponse({'error': 'Missing entry field'}, status=400)
-    
-    # Parse entry URL to get post ID
-    if '/entries/' in entry_url:
-        post_id = entry_url.split('/entries/')[-1]
-        try:
-            post = get_object_or_404(Post, pk=post_id)
-        except Exception:
-            return JsonResponse({'error': 'Post not found'}, status=404)
-        
-        comment = Comment.objects.create(
-            author=request.user.author,
-            post=post,
-            comment=data.get('comment', ''),
-            content_type=data.get('contentType', 'text/plain')
-        )
-        
-        return JsonResponse({
-            'success': True,
-            'comment_id': str(comment.id),
-            'message': 'Comment created successfully'
-        })
-    else:
-        return JsonResponse({'error': 'Invalid entry URL format'}, status=400)
-
-
-def commented_by_fqid_api(request, author_fqid):
-    """
-    GET /api/authors/{AUTHOR_FQID}/commented
-    [local] Get comments by author FQID
-    """
-    try:
-        # Parse author FQID to extract author ID
-        if '/authors/' in author_fqid:
-            author_id = author_fqid.split('/authors/')[-1]
-            author = get_object_or_404(Author, pk=author_id)
-        else:
-            return JsonResponse({'error': 'Invalid author FQID format'}, status=400)
-    except Exception:
-        return JsonResponse({'error': 'Author not found'}, status=404)
-    
-    # For FQID requests (remote), only return comments on public and unlisted entries
-    # For local requests, return comments on any entry
-    # Check if this is a remote FQID by looking for external domains
-    is_remote_fqid = '/authors/' in author_fqid and not any(local_domain in author_fqid for local_domain in ['127.0.0.1:8000', 'localhost:8000'])
-    
-    if is_remote_fqid:
-        # This is a remote FQID request - only public and unlisted
-        comments = Comment.objects.filter(
-            author=author, 
-            post__visibility__in=[Post.PUBLIC, Post.UNLISTED]
-        ).order_by('-published')[:5]
-    else:
-        # This is a local request - any entry
-        comments = Comment.objects.filter(author=author).order_by('-published')[:5]
-    
-    comments_data = []
-    for comment in comments:
-        comment_obj = {
-            "type": "comment",
-            "author": AuthorSerializer(comment.author).data,
-            "comment": comment.comment,
-            "contentType": comment.content_type,
-            "published": comment.published.isoformat(),
-            "id": comment.get_url(),
-            "entry": comment.post.get_url(),
-            "web": comment.get_web_url()
-        }
-        comments_data.append(comment_obj)
-    
-    return JsonResponse(comments_data, safe=False)
-
-
-def comment_detail_by_fqid_api(request, comment_fqid):
-    """
-    GET /api/commented/{COMMENT_FQID}
-    [local] Get comment by FQID
-    """
-    try:
-        # Parse comment FQID to extract comment ID
-        if '/commented/' in comment_fqid:
-            comment_id = comment_fqid.split('/commented/')[-1]
-            comment = get_object_or_404(Comment, pk=comment_id)
-            
-            comment_data = {
-                "type": "comment",
-                "author": AuthorSerializer(comment.author).data,
-                "comment": comment.comment,
-                "contentType": comment.content_type,
-                "published": comment.published.isoformat(),
-                "id": comment.get_url(),
-                "entry": comment.post.get_url(),
-                "web": comment.get_web_url()
-            }
-            
-            return JsonResponse(comment_data)
-        else:
-            return JsonResponse({'error': 'Invalid comment FQID format'}, status=400)
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=404)
-
-
-def likes_by_entry_fqid_api(request, entry_fqid):
-    """
-    GET /api/entries/{ENTRY_FQID}/likes
-    [local] Get likes on entry by FQID
-    """
-    try:
-        # Parse FQID to extract post ID
-        if '/entries/' in entry_fqid:
-            post_id = entry_fqid.split('/entries/')[-1]
-            post = get_object_or_404(Post, pk=post_id)
-        else:
-            return JsonResponse({'error': 'Invalid FQID format'}, status=400)
-    except Exception:
-        return JsonResponse({'error': 'Post not found'}, status=404)
-    
-    # Check visibility: likes are only sent for public and unlisted entries
-    if post.visibility not in [Post.PUBLIC, Post.UNLISTED]:
-        return JsonResponse({
-            "type": "likes",
-            "id": f"{post.get_url()}/likes",
-            "web": f"{post.get_web_url()}",
-            "page_number": 1,
-            "size": 50,
-            "count": 0,
-            "src": []
-        })
-    
-    likes = post.likes.all().order_by('-published')[:5]
-    
-    likes_data = {
-        "type": "likes",
-        "id": f"{post.get_url()}/likes",
-        "web": f"{post.get_web_url()}",
-        "page_number": 1,
-        "size": 50,
-        "count": post.likes.count(),
-        "src": []
-    }
-    
-    for like in likes:
-        like_obj = {
-            "type": "like",
-            "author": AuthorSerializer(like.author).data,
-            "published": like.published.isoformat(),
-            "id": like.get_url(),
-            "object": like.post.get_url()
-        }
-        likes_data["src"].append(like_obj)
-    
-    return JsonResponse(likes_data)
-
-
-def comment_likes_by_fqid_api(request, author_id, post_id, comment_fqid):
-    """
-    GET /api/authors/{AUTHOR_SERIAL}/entries/{ENTRY_SERIAL}/comments/{COMMENT_FQID}/likes
-    [local, remote] Get likes on specific comment
-    """
-    try:
-        # Parse comment FQID to extract comment ID
-        if '/commented/' in comment_fqid:
-            comment_id = comment_fqid.split('/commented/')[-1]
-            comment = get_object_or_404(Comment, pk=comment_id)
-        else:
-            return JsonResponse({'error': 'Invalid comment FQID format'}, status=400)
-    except Exception:
-        return JsonResponse({'error': 'Comment not found'}, status=404)
-    
-    likes = comment.likes.all().order_by('-published')[:5]
-    
-    likes_data = {
-        "type": "likes",
-        "id": f"{comment.get_url()}/likes",
-        "web": f"{comment.get_web_url()}/likes",
-        "page_number": 1,
-        "size": 50,
-        "count": comment.likes.count(),
-        "src": []
-    }
-    
-    for like in likes:
-        like_obj = {
-            "type": "like",
-            "author": AuthorSerializer(like.author).data,
-            "published": like.published.isoformat(),
-            "id": like.get_url(),
-            "object": like.comment.get_url()
-        }
-        likes_data["src"].append(like_obj)
-    
-    return JsonResponse(likes_data)
-
-
-def liked_by_fqid_api(request, author_fqid):
-    """
-    GET /api/authors/{AUTHOR_FQID}/liked
-    [local] Get likes by author FQID
-    """
-    try:
-        # Parse author FQID to extract author ID
-        if '/authors/' in author_fqid:
-            author_id = author_fqid.split('/authors/')[-1]
-            author = get_object_or_404(Author, pk=author_id)
-        else:
-            return JsonResponse({'error': 'Invalid author FQID format'}, status=400)
-    except Exception:
-        return JsonResponse({'error': 'Author not found'}, status=404)
-    
-    likes = Like.objects.filter(author=author).order_by('-published')[:5]
-    
-    likes_data = {
-        "type": "likes",
-        "id": f"{author.get_url()}/liked",
-        "web": f"{author.node_url}/authors/{author.author_name}/liked",
-        "page_number": 1,
-        "size": 50,
-        "count": Like.objects.filter(author=author).count(),
-        "src": []
-    }
-    
-    for like in likes:
-        like_obj = {
-            "type": "like",
-            "author": AuthorSerializer(like.author).data,
-            "published": like.published.isoformat(),
-            "id": like.get_url(),
-            "object": like.get_object_url()
-        }
-        likes_data["src"].append(like_obj)
-    
-    return JsonResponse(likes_data)
-
-
-def like_detail_by_fqid_api(request, like_fqid):
-    """
-    GET /api/liked/{LIKE_FQID}
-    [local] Get like by FQID
-    """
-    try:
-        # Parse like FQID to extract like ID
-        if '/liked/' in like_fqid:
-            like_id = like_fqid.split('/liked/')[-1]
-            like = get_object_or_404(Like, pk=like_id)
-            
-            like_data = {
-                "type": "like",
-                "author": AuthorSerializer(like.author).data,
-                "published": like.published.isoformat(),
-                "id": like.get_url(),
-                "object": like.get_object_url()
-            }
-            
-            return JsonResponse(like_data)
-        else:
-            return JsonResponse({'error': 'Invalid like FQID format'}, status=400)
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=404)
-
+         
 
         

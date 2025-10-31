@@ -67,17 +67,13 @@ The following written with completion assistance from Anysphere, Cursor: Seems l
                 <h3 style="margin: 0 0 1rem 0; color: var(--text-dark);">{{ post.title }}</h3>
                 {% endif %}
                 
-                {% if post.rendered_content %}
-                <div style="color: var(--text-color); line-height: 1.6;">
-                    {{ post.rendered_content|safe }}
-                </div>
-                {% elif post.content %}
+                {% if post.content %}
                 <div style="color: var(--text-color); line-height: 1.6;">
                     {{ post.content|linebreaks }}
                 </div>
                 {% endif %}
                 
-                {% if not post.image and not post.title and not post.rendered_content and not post.content %}
+                {% if not post.image and not post.title and not post.content %}
                 <div style="color: var(--text-muted); font-style: italic;">
                     Empty post
                 </div>

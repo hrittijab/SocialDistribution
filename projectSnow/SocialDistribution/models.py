@@ -1,7 +1,6 @@
 """
 The following written with completion assistance from Anysphere, Cursor: Help me finish the comment and like models so that thye meet the requirements. 
 The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
-ChatGPT 5, OpenAI, 2025-10-30, https://chatgpt.com/c/6904105b-4954-8323-99af-5d52c9766a51
 """
 
 from django.db import models
@@ -9,12 +8,6 @@ from django.contrib.auth.models import User
 import uuid
 from datetime import datetime
 from django.utils import timezone
-from django.utils.html import escape, linebreaks
-import commonmark
-import bleach
-import re
-
-
 '''
     Author Model:
     Represents a user profile within the network.
@@ -72,6 +65,7 @@ class Post(models.Model):
     CONTENT_TYPE_CHOICES = [
         ('text/plain', 'Plain Text'),
         ('text/markdown', 'CommonMark'),
+        ('text/html', 'HTML'),
         ('image/png;base64', 'PNG Image'),
         ('image/jpeg;base64', 'JPEG Image'),
         ('application/base64', 'Base64 Image'),
@@ -95,40 +89,6 @@ class Post(models.Model):
     
     def get_web_url(self):
         return f"{self.author.node_url}/authors/{self.author.id}/posts/{self.id}"
-    
-    def render_content(self):
-        '''Returns HTML-rendered version of the content safely.'''
-        if self.content_type == 'text/markdown':
-            parser = commonmark.Parser()
-            renderer = commonmark.HtmlRenderer()
-            ast = parser.parse(self.content or "")
-            html = renderer.render(ast)
-
-            # Convert relative img src URLs to absolute MEDIA URLs
-            html = re.sub(
-                r'<img src="(?!https?:|data:)([^"]+)"',
-                rf'<img src="/{self._meta.model._meta.app_label}/{self.author.node_url}/img/\1"',
-                html
-            )
-            # sanitize output
-            html = bleach.clean(
-                html,
-                tags=['p', 'br', 'strong', 'em', 'ul', 'ol', 'li', 'a', 'code', 'pre', 'blockquote', 'h1', 'h2', 'h3', 'img'],
-                attributes={
-                    'a': ['href', 'title'],
-                    'img': {'src', 'alt', 'title'}
-                    },
-                    protocols=['http', 'https', 'data',], #allow linked and base64 images
-                strip=True
-            )
-            return html
-        
-        elif self.content_type == 'text/plain':
-            return linebreaks(escape(self.content or ""))
-        else:
-            # Fallback (for images etc.)
-            return escape(self.content or "")
-
 
     def __str__(self):
         return f"{self.title} ({self.id})"
@@ -247,35 +207,3 @@ class Like(models.Model):
             return f"{self.author.author_name} likes comment {self.comment.id}"
         return f"Like by {self.author.author_name}"
 
-
-class Inbox(models.Model):
-    """
-    Inbox Model:
-    Stores incoming activities (posts, comments, likes, follow requests) for an author.
-    Used by remote nodes to send activities to authors on this node.
-    """
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    author = models.ForeignKey('Author', on_delete=models.CASCADE, related_name='inbox_items')
-    
-    # Type of activity (entry, comment, like, follow)
-    activity_type = models.CharField(max_length=20, choices=[
-        ('entry', 'Entry'),
-        ('comment', 'Comment'),
-        ('like', 'Like'),
-        ('follow', 'Follow'),
-    ])
-    
-    # Raw JSON data of the activity
-    data = models.JSONField()
-    
-    # When the activity was received
-    received_at = models.DateTimeField(auto_now_add=True)
-    
-    # Whether the activity has been processed
-    processed = models.BooleanField(default=False)
-    
-    class Meta:
-        ordering = ["-received_at"]
-    
-    def __str__(self):
-        return f"Inbox item {self.activity_type} for {self.author.author_name}"
