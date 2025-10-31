@@ -10,72 +10,172 @@ The following written with completion assistance from Anysphere, Cursor: check t
 {% block title %}Edit Post - Social Distribution{% endblock %}
 
 {% block content %}
-<div style="max-width: 600px; margin: 2rem auto;">
-    <div class="card">
-        <div class="card-header">
+<style>
+    .edit-form-group {
+        display: flex;
+        align-items: flex-start;
+        gap: 1.5rem;
+        margin-bottom: 1.75rem;
+    }
+
+    .edit-form-label {
+        min-width: 140px;
+        padding-top: 0.75rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        font-family: 'Georgia', serif;
+    }
+
+    .edit-form-input-wrapper {
+        flex: 1;
+    }
+
+    .edit-form-input {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--pastel-border);
+        border-radius: 8px;
+        font-size: 0.95rem;
+        background: var(--pastel-card);
+        color: var(--text-primary);
+        transition: all 0.2s ease;
+        font-family: 'Georgia', serif;
+    }
+
+    .edit-form-input:focus {
+        outline: none;
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(141, 110, 99, 0.1);
+    }
+
+    .edit-form-textarea {
+        min-height: 140px;
+        resize: vertical;
+    }
+
+    .edit-form-help-text {
+        color: var(--text-muted);
+        font-size: 0.875rem;
+        margin-top: 0.5rem;
+        font-family: 'Georgia', serif;
+    }
+
+    .edit-file-wrapper {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .edit-file-label {
+        padding: 0.5rem 1rem;
+        background: var(--pastel-bg);
+        border: 1px solid var(--pastel-border);
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 0.875rem;
+        color: var(--text-primary);
+        font-weight: 500;
+        transition: all 0.2s ease;
+        font-family: 'Georgia', serif;
+    }
+
+    .edit-file-label:hover {
+        background: var(--warm-tan);
+        border-color: var(--primary);
+    }
+
+    .edit-file-input {
+        display: none;
+    }
+
+    .edit-file-status {
+        color: var(--text-muted);
+        font-size: 0.875rem;
+        font-family: 'Georgia', serif;
+    }
+</style>
+
+<div style="max-width: 700px; margin: 2rem auto;">
+    <div class="card edit-card">
+        <div class="card-header" style="padding: 1.75rem 2rem 1.25rem; border-bottom: 1px solid var(--pastel-border);">
             <h2 class="card-title">Edit Post</h2>
         </div>
-        <div class="card-body">
+        <div class="card-body" style="padding: 1.75rem 2rem 2rem;">
             
             <!-- Update Post Form -->
             <form id="editPostForm" enctype="multipart/form-data">
                 {% csrf_token %}
                 
-                <div class="form-group">
-                    <label class="form-label" for="title">Title</label>
-                    <input type="text" id="title" name="title" class="form-input" value="{{ post.title }}" required>
-                </div>
-                
-                <div class="form-group">
-                    <label class="form-label" for="content">Content</label>
-                    <textarea id="content" name="content" class="form-input form-textarea" required>{{ post.content }}</textarea>
-                    <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.5rem;">
-                        Supports CommonMark formatting: **bold**, *italic*, [links](url)
+                <div class="edit-form-group">
+                    <label class="edit-form-label" for="title">Title</label>
+                    <div class="edit-form-input-wrapper">
+                        <input type="text" id="title" name="title" class="edit-form-input" value="{{ post.title }}" required>
                     </div>
                 </div>
                 
-                <div class="form-group">
-                    <label class="form-label" for="content_type">Content Type</label>
-                    <select id="content_type" name="content_type" class="form-input">
-                        <option value="text/plain" {% if post.content_type == "text/plain" %}selected{% endif %}>Plain Text</option>
-                        <option value="text/markdown" {% if post.content_type == "text/markdown" %}selected{% endif %}>CommonMark</option>
-                    </select>
+                <div class="edit-form-group">
+                    <label class="edit-form-label" for="content">Content</label>
+                    <div class="edit-form-input-wrapper">
+                        <textarea id="content" name="content" class="edit-form-input edit-form-textarea" style="padding: 1.25rem 1.35rem;" required>{{ post.content }}</textarea>
+                        <div class="edit-form-help-text">
+                            Supports CommonMark formatting: <strong>**bold**</strong>, <em>*italic*</em>, [links](url)
+                        </div>
+                    </div>
                 </div>
                 
-                <div class="form-group">
-                    <label class="form-label" for="visibility">Visibility</label>
-                    <select id="visibility" name="visibility" class="form-input">
-                        <option value="PUBLIC" {% if post.visibility == "PUBLIC" %}selected{% endif %}>Public - Everyone can see this</option>
-                        <option value="UNLISTED" {% if post.visibility == "UNLISTED" %}selected{% endif %}>Unlisted - Only followers and people with the link</option>
-                        <option value="FRIENDS" {% if post.visibility == "FRIENDS" %}selected{% endif %}>Friends Only - Only your friends can see this</option>
-                    </select>
+                <div class="edit-form-group">
+                    <label class="edit-form-label" for="content_type">Content Type</label>
+                    <div class="edit-form-input-wrapper">
+                        <select id="content_type" name="content_type" class="edit-form-input">
+                            <option value="text/plain" {% if post.content_type == "text/plain" %}selected{% endif %}>Plain Text</option>
+                            <option value="text/markdown" {% if post.content_type == "text/markdown" %}selected{% endif %}>CommonMark</option>
+                            <option value="text/html" {% if post.content_type == "text/html" %}selected{% endif %}>HTML</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="edit-form-group">
+                    <label class="edit-form-label" for="visibility">Visibility</label>
+                    <div class="edit-form-input-wrapper">
+                        <select id="visibility" name="visibility" class="edit-form-input">
+                            <option value="PUBLIC" {% if post.visibility == "PUBLIC" %}selected{% endif %}>Public - Everyone can see this</option>
+                            <option value="UNLISTED" {% if post.visibility == "UNLISTED" %}selected{% endif %}>Unlisted - Only followers and people with the link</option>
+                            <option value="FRIENDS" {% if post.visibility == "FRIENDS" %}selected{% endif %}>Friends Only - Only your friends can see this</option>
+                        </select>
+                    </div>
                 </div>
                 
                 {% if post.image %}
-                <div class="form-group">
-                    <label class="form-label">Current Image</label>
-                    <div style="margin-top: 0.5rem;">
-                        <img src="{{ post.image.url }}" alt="Current image" style="max-width: 200px; border-radius: 8px;">
+                <div class="edit-form-group">
+                    <label class="edit-form-label">Current Image</label>
+                    <div class="edit-form-input-wrapper" style="margin-top: 0.5rem;">
+                        <img src="{{ post.image.url }}" alt="Current image" style="max-width: 220px; border-radius: 8px;">
                     </div>
                 </div>
                 {% endif %}
                 
-                <div class="form-group">
-                    <label class="form-label" for="image">Change Image (Optional)</label>
-                    <input type="file" id="image" name="image" class="form-input" accept="image/*">
-                    <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.5rem;">
-                        Leave empty to keep current image
+                <div class="edit-form-group">
+                    <label class="edit-form-label" for="image">Change Image (Optional)</label>
+                    <div class="edit-form-input-wrapper">
+                        <div class="edit-file-wrapper">
+                            <label for="image" class="edit-file-label">Choose File</label>
+                            <input type="file" id="image" name="image" class="edit-file-input" accept="image/*">
+                            <span class="edit-file-status" id="editFileStatus">no file selected</span>
+                        </div>
+                        <div class="edit-form-help-text">
+                            Leave empty to keep current image
+                        </div>
                     </div>
                 </div>
                 
-                <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 2rem;">
+                <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 2.25rem;">
                     <a href="{% url 'entry-detail' post.author.id post.id %}" class="btn btn-secondary">Cancel</a>
                     <button type="submit" class="btn btn-primary" id="updateBtn">Update Post</button>
                 </div>
             </form>
 
             {% if user.is_authenticated and user.author and user.author == post.author %}
-            <div style="margin-top: 1.5rem;">
+            <div style="margin-top: 1.75rem;">
                 <button type="button" class="btn btn-danger" id="deleteBtn"
                     onclick="deletePost()">
                     Delete Post
@@ -88,6 +188,11 @@ The following written with completion assistance from Anysphere, Cursor: check t
 </div>
 
 <script>
+document.getElementById('image').addEventListener('change', function(e) {
+  const status = document.getElementById('editFileStatus');
+  status.textContent = e.target.files.length > 0 ? e.target.files[0].name : 'no file selected';
+});
+
 function getCookie(name) {
   let cookieValue = null;
   if (document.cookie && document.cookie !== '') {

@@ -9,6 +9,7 @@ The following written with completion assistance from Anysphere, Cursor: help me
 The following written with completion assistance from Anysphere, Cursor: these are the inbox api specifications is everything implemented? correct and add anything that still needs to be added. (28 October)
 ChatGPT 5, OpenAI, 2025-10-30, https://chatgpt.com/c/6904105b-4954-8323-99af-5d52c9766a51
 """
+import uuid
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import login, authenticate, logout
@@ -23,47 +24,98 @@ from .models import Author, Post, Comment, Like, Following
 from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer, CommentsSerializer, LikesSerializer, AuthorWriteSerializer
 from .visibility_utils import get_visible_entries, can_access_post_comments_likes
 from django.core.exceptions import ObjectDoesNotExist
+import uuid
 
 
 def login_view(request):
     """Handle user login"""
+    context = {}
     if request.method == 'POST':
-        username = request.POST.get('username')
-        password = request.POST.get('password')
-        user = authenticate(request, username=username, password=password)
-        
-        if user is not None:
-            login(request, user)
-            return redirect('stream')
+        username = (request.POST.get('username') or '').strip()
+        password = request.POST.get('password') or ''
+        context['prefill_username'] = username
+
+        if not username or not password:
+            messages.error(request, 'Please enter both a username and password.')
         else:
-            messages.error(request, 'Invalid username or password')
-    
-    return render(request, 'login.html')
+            user = authenticate(request, username=username, password=password)
+
+            if user is not None:
+                login(request, user)
+                messages.success(request, 'Welcome back!')
+                return redirect('stream')
+
+            if not User.objects.filter(username=username).exists():
+                messages.error(request, 'We could not find an account with that username. Try signing up instead.')
+            else:
+                messages.error(request, 'Incorrect password. Please try again.')
+
+    return render(request, 'login.html', context)
 
 
 def signup_view(request):
     """Handle user registration"""
+    form_data = {
+        "username": "",
+        "email": "",
+        "display_name": "",
+        "terms": "",
+    }
+
     if request.method == 'POST':
-        username = request.POST.get('username')
-        email = request.POST.get('email')
-        password = request.POST.get('password')
-        display_name = request.POST.get('display_name', username)
-        
-        if User.objects.filter(username=username).exists():
-            messages.error(request, 'Username already exists')
-        elif User.objects.filter(email=email).exists():
-            messages.error(request, 'Email already exists')
+        username_input = (request.POST.get('username') or '').strip()
+        email = (request.POST.get('email') or '').strip()
+        password = request.POST.get('password') or ''
+        password_confirm = request.POST.get('password_confirm') or ''
+        display_name = (request.POST.get('display_name') or '').strip()
+        terms_accepted = request.POST.get('terms')
+
+        form_data.update({
+            "username": username_input,
+            "email": email,
+            "display_name": display_name,
+            "terms": terms_accepted,
+        })
+
+        if not username_input:
+            messages.error(request, 'Please choose a username.')
+        elif not email:
+            messages.error(request, 'Please provide an email address.')
+        elif not display_name:
+            messages.error(request, 'Please provide a display name.')
+        elif password != password_confirm:
+            messages.error(request, 'Passwords do not match.')
+        elif not terms_accepted:
+            messages.error(request, 'You must accept the Terms of Service to continue.')
+        elif email and User.objects.filter(email__iexact=email).exists():
+            messages.error(request, 'An account already exists with that email address.')
         else:
-            user = User.objects.create_user(username=username, email=email, password=password)
-            # Create associated Author
+            base_username = username_input or f"user-{uuid.uuid4().hex[:8]}"
+            unique_username = base_username
+            suffix = 2
+
+            while User.objects.filter(username=unique_username).exists():
+                unique_username = f"{base_username}-{suffix}"
+                suffix += 1
+
+            username_changed = unique_username != username_input
+
+            user = User.objects.create_user(username=unique_username, email=email, password=password)
             Author.objects.create(
-                author_name=display_name,
+                author_name=display_name or unique_username,
                 user=user
             )
             login(request, user)
+
+            messages.success(request, 'Account created successfully!')
+            if username_changed:
+                messages.info(
+                    request,
+                    f"The username '{username_input}' was already taken, so we registered you as '{unique_username}'."
+                )
             return redirect('stream')
-    
-    return render(request, 'signup.html')
+
+    return render(request, 'signup.html', {'form_data': form_data})
 
 
 def logout_view(request):
@@ -93,11 +145,12 @@ def home_view(request):
 
 @login_required
 def stream_view(request):
+    """Render the stream/feed page with filtering options."""
     viewer = request.user.author
     filter_type = request.GET.get("filter", "all")
 
     if request.user.is_superuser:
-        posts = Post.objects.all()
+        posts = Post.objects.all().exclude(visibility=Post.DELETED)
     else:
         posts = Post.objects.none()
         posts |= Post.objects.filter(author=viewer).exclude(visibility=Post.DELETED)
@@ -108,15 +161,16 @@ def stream_view(request):
         posts = posts.distinct()
     if filter_type == "public":
         posts = posts.filter(visibility=Post.PUBLIC)
+
     elif filter_type == "friends":
         friends_posts = Post.objects.none()
         for author in Author.objects.exclude(id=viewer.id):
             visible_posts = get_visible_entries(request.user, author).filter(visibility=Post.FRIENDS)
             friends_posts |= visible_posts
         posts = friends_posts
+
     elif filter_type == "images":
         posts = posts.filter(image__isnull=False).exclude(image="")
-
     posts = posts.order_by("-published")
 
     for post in posts:
@@ -130,12 +184,12 @@ def stream_view(request):
     })
 
 
-
 @login_required
 def profile_view(request, author_id):
     """Render author profile page"""
     author = get_object_or_404(Author, pk=author_id)
     viewer = request.user.author
+    filter_type = request.GET.get("filter", "all")
 
     if request.user.is_superuser:
         posts = Post.objects.filter(author=author).exclude(visibility=Post.DELETED)
@@ -144,6 +198,16 @@ def profile_view(request, author_id):
             posts = Post.objects.filter(author=author).exclude(visibility=Post.DELETED)
         else:
             posts = get_visible_entries(request.user, author)
+
+    # The following written with completion assistance from Anysphere, Cursor: Apply filters to the posts so I can use those for the frontend view.
+    if filter_type == "public":
+        posts = posts.filter(visibility=Post.PUBLIC)
+    elif filter_type == "friends":
+        posts = posts.filter(visibility=Post.FRIENDS)
+    elif filter_type == "unlisted":
+        posts = posts.filter(visibility=Post.UNLISTED)
+    elif filter_type == "images":
+        posts = posts.filter(image__isnull=False).exclude(image="")
 
     posts = posts.order_by("-published")
 
@@ -168,6 +232,7 @@ def profile_view(request, author_id):
         'followers_count': followers_count,
         'following_count': following_count,
         'is_own_profile': is_own_profile,
+        'current_filter': filter_type,
     })
 
 
@@ -216,7 +281,15 @@ def entry_detail_view(request, author_id, post_id):
     entry = get_object_or_404(Post, pk=post_id, author=author)
 
     if entry.visibility == Post.UNLISTED:
-        return render(request, "entry_detail.html", {"post": entry, "author": author})
+        # Load comments and likes for unlisted posts
+        comments = entry.comments.all().order_by("-published").prefetch_related('likes')
+        entry.comments_count = comments.count()
+        entry.likes_count = entry.likes.count()
+        return render(request, "entry_detail.html", {
+            "post": entry,
+            "author": author,
+            "comments": comments,
+        })
 
     visible_entries = get_visible_entries(request.user, author)
     if entry not in visible_entries:
@@ -498,6 +571,7 @@ class CommentListView(generics.ListAPIView):
             post = get_object_or_404(Post, pk=self.kwargs['post_id'], author=author)
         else:
             post = get_object_or_404(Post, pk=self.kwargs['post_id'])
+        self.post = post
         # Get all comments on the post
         comments = Comment.objects.filter(post=post).order_by('-published')
         
@@ -534,6 +608,37 @@ class CommentListView(generics.ListAPIView):
             return comments.filter(author=viewer_author)
         
         return Comment.objects.none()
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+
+        serializer = self.get_serializer(queryset, many=True)
+
+        post = getattr(self, "post", None)
+        count = queryset.count()
+
+        if post is not None:
+            response_data = {
+                "type": "comments",
+                "id": f"{post.get_url()}/comments",
+                "web": f"{post.get_web_url()}",
+                "page_number": 1,
+                "size": len(serializer.data),
+                "count": count,
+                "src": serializer.data
+            }
+        else:
+            response_data = {
+                "type": "comments",
+                "id": None,
+                "web": None,
+                "page_number": 1,
+                "size": len(serializer.data),
+                "count": count,
+                "src": serializer.data
+            }
+
+        return Response(response_data)
 
 
 class CommentCreateView(generics.CreateAPIView):
@@ -787,7 +892,7 @@ def delete_comment_api(request, comment_id):
 @login_required
 @require_POST
 def like_comment_api(request, comment_id):
-    """Like a comment"""
+    """Like or unlike a comment"""
     if not hasattr(request.user, 'author'):
         return JsonResponse({'error': 'Author profile required'}, status=403)
     
@@ -799,16 +904,24 @@ def like_comment_api(request, comment_id):
     # Check if already liked
     existing_like = Like.objects.filter(author=request.user.author, comment=comment).first()
     if existing_like:
-        return JsonResponse({'error': 'Already liked this comment'}, status=400)
-    
-    # Create new like
-    like = Like.objects.create(
-        author=request.user.author,
-        comment=comment
-    )
+        # Unlike
+        existing_like.delete()
+        action = 'unliked'
+    else:
+        # Like
+        like = Like.objects.create(
+            author=request.user.author,
+            comment=comment
+        )
+        action = 'liked'
     
     new_count = comment.likes.count()
-    return JsonResponse({'success': True, 'like_id': str(like.id), 'like_count': new_count, 'message': 'Comment liked successfully'})
+    return JsonResponse({
+        'success': True, 
+        'like_count': new_count,
+        'action': action,
+        'message': f'Comment {action} successfully'
+    })
 
 
 def author_public_profile(request, author_id):
