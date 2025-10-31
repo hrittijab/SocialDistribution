@@ -8,6 +8,11 @@ from django.contrib.auth.models import User
 import uuid
 from datetime import datetime
 from django.utils import timezone
+from django.utils.html import escape, linebreaks
+import commonmark
+import bleach
+
+
 '''
     Author Model:
     Represents a user profile within the network.
@@ -65,7 +70,6 @@ class Post(models.Model):
     CONTENT_TYPE_CHOICES = [
         ('text/plain', 'Plain Text'),
         ('text/markdown', 'CommonMark'),
-        ('text/html', 'HTML'),
         ('image/png;base64', 'PNG Image'),
         ('image/jpeg;base64', 'JPEG Image'),
         ('application/base64', 'Base64 Image'),
@@ -89,6 +93,28 @@ class Post(models.Model):
     
     def get_web_url(self):
         return f"{self.author.node_url}/authors/{self.author.id}/posts/{self.id}"
+    
+    def render_content(self):
+        '''Returns HTML-rendered version of the content safely.'''
+        if self.content_type == 'text/markdown':
+            parser = commonmark.Parser()
+            renderer = commonmark.HtmlRenderer()
+            ast = parser.parse(self.content or "")
+            html = renderer.render(ast)
+            # sanitize output
+            html = bleach.clean(
+                html,
+                tags=['p', 'br', 'strong', 'em', 'ul', 'ol', 'li', 'a', 'code', 'pre', 'blockquote', 'h1', 'h2', 'h3'],
+                attributes={'a': ['href', 'title']},
+                strip=True
+            )
+            return html
+        elif self.content_type == 'text/plain':
+            return linebreaks(escape(self.content or ""))
+        else:
+            # Fallback (for images etc.)
+            return escape(self.content or "")
+
 
     def __str__(self):
         return f"{self.title} ({self.id})"

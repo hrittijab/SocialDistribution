@@ -230,6 +230,7 @@ def entry_detail_view(request, author_id, post_id):
         "post": entry,
         "author": author,
         "comments": comments,
+        "rendered_content": entry.render_content()
     })
 
 

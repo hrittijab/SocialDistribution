@@ -25,9 +25,13 @@ class AuthorSerializer(serializers.ModelSerializer):
         }
 
 class PostSerializer(serializers.ModelSerializer):
+    rendered_content = serializers.SerializerMethodField()
     class Meta:
         model = Post
-        fields = ['id', 'title', 'description', 'content', 'content_type', 'visibility', 'image']
+        fields = ['id', 'title', 'description', 'content', 'content_type', 'visibility', 'image', 'rendered_content']
+
+    def get_rendered_content(self, obj):
+        return obj.render_content()
 
     def to_representation(self, instance):
         comments_list = instance.comments.all().order_by('-published')[:5]
