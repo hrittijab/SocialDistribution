@@ -2,6 +2,7 @@
 The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
 The following written with completion assistance from Anysphere, Cursor: check that all api endpoints are being tested. if anything is missing add the test.
 """
+import json
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -350,5 +351,529 @@ class LikeAPITest(APITestCase):
         self.assertIn('published', like_data)
         self.assertIn('id', like_data)
         self.assertIn('object', like_data)
+
+
+    # ========== ADDITIONAL REQUIRED ENDPOINTS TESTS ==========
+    
+    def test_likes_by_entry_fqid_success(self):
+        """
+        Test: GET /api/entries/{ENTRY_FQID}/likes
+        [local] Get likes on entry by FQID
+        """
+        # Create likes on the post
+        Like.objects.create(author=self.author2, post=self.public_post)
+        Like.objects.create(author=self.author3, post=self.public_post)
+        
+        # Create FQID for the post
+        entry_fqid = f"http://localhost:8000/api/authors/{self.author1.id}/entries/{self.public_post.id}"
+        
+        response = self.client.get(f'/api/entries/{entry_fqid}/likes/')
+        
+        self.assertEqual(response.status_code, 200)
+        likes_data = response.json()
+        
+        # Check response format
+        self.assertEqual(likes_data['type'], 'likes')
+        self.assertIn('id', likes_data)
+        self.assertIn('web', likes_data)
+        self.assertIn('page_number', likes_data)
+        self.assertIn('size', likes_data)
+        self.assertIn('count', likes_data)
+        self.assertIn('src', likes_data)
+        
+        # Check counts
+        self.assertEqual(likes_data['count'], 2)
+        self.assertEqual(len(likes_data['src']), 2)
+        
+        # Verify like structure
+        for like in likes_data['src']:
+            self.assertEqual(like['type'], 'like')
+            self.assertIn('author', like)
+            self.assertIn('published', like)
+            self.assertIn('id', like)
+            self.assertIn('object', like)
+    
+    def test_likes_by_entry_fqid_invalid_format(self):
+        """
+        Test: GET /api/entries/{ENTRY_FQID}/likes with invalid FQID
+        """
+        invalid_fqid = "invalid-fqid-format"
+        
+        response = self.client.get(f'/api/entries/{invalid_fqid}/likes/')
+        
+        self.assertEqual(response.status_code, 400)
+        error_data = response.json()
+        self.assertIn('error', error_data)
+    
+    def test_comment_likes_by_fqid_success(self):
+        """
+        Test: GET /api/authors/{AUTHOR_SERIAL}/entries/{ENTRY_SERIAL}/comments/{COMMENT_FQID}/likes
+        [local, remote] Get likes on specific comment
+        """
+        # Create a comment
+        comment = Comment.objects.create(
+            author=self.author2,
+            post=self.public_post,
+            comment='Test comment for likes'
+        )
+        
+        # Create likes on the comment
+        Like.objects.create(author=self.author1, comment=comment)
+        Like.objects.create(author=self.author3, comment=comment)
+        
+        # Create comment FQID
+        comment_fqid = f"http://localhost:8000/api/authors/{self.author2.id}/commented/{comment.id}"
+        
+        response = self.client.get(f'/api/authors/{self.author1.id}/entries/{self.public_post.id}/comments/{comment_fqid}/likes/')
+        
+        self.assertEqual(response.status_code, 200)
+        likes_data = response.json()
+        
+        # Check response format
+        self.assertEqual(likes_data['type'], 'likes')
+        self.assertIn('id', likes_data)
+        self.assertIn('web', likes_data)
+        self.assertIn('page_number', likes_data)
+        self.assertIn('size', likes_data)
+        self.assertIn('count', likes_data)
+        self.assertIn('src', likes_data)
+        
+        # Check counts
+        self.assertEqual(likes_data['count'], 2)
+        self.assertEqual(len(likes_data['src']), 2)
+        
+        # Verify like structure
+        for like in likes_data['src']:
+            self.assertEqual(like['type'], 'like')
+            self.assertIn('author', like)
+            self.assertIn('published', like)
+            self.assertIn('id', like)
+            self.assertIn('object', like)
+    
+    def test_comment_likes_by_fqid_invalid_format(self):
+        """
+        Test: GET /api/authors/{AUTHOR_SERIAL}/entries/{ENTRY_SERIAL}/comments/{COMMENT_FQID}/likes with invalid FQID
+        """
+        invalid_fqid = "invalid-comment-fqid"
+        
+        response = self.client.get(f'/api/authors/{self.author1.id}/entries/{self.public_post.id}/comments/{invalid_fqid}/likes/')
+        
+        self.assertEqual(response.status_code, 400)
+        error_data = response.json()
+        self.assertIn('error', error_data)
+    
+    def test_liked_by_fqid_success(self):
+        """
+        Test: GET /api/authors/{AUTHOR_FQID}/liked
+        [local] Get likes by author FQID
+        """
+        # Create likes by Carlos
+        Like.objects.create(author=self.author2, post=self.public_post)
+        Like.objects.create(author=self.author2, comment=self.comment1)
+        
+        # Create author FQID
+        author_fqid = f"http://localhost:8000/api/authors/{self.author2.id}"
+        
+        response = self.client.get(f'/api/authors/{author_fqid}/liked/')
+        
+        self.assertEqual(response.status_code, 200)
+        likes_data = response.json()
+        
+        # Check response format
+        self.assertEqual(likes_data['type'], 'likes')
+        self.assertIn('id', likes_data)
+        self.assertIn('web', likes_data)
+        self.assertIn('page_number', likes_data)
+        self.assertIn('size', likes_data)
+        self.assertIn('count', likes_data)
+        self.assertIn('src', likes_data)
+        
+        # Check counts
+        self.assertEqual(likes_data['count'], 2)
+        self.assertEqual(len(likes_data['src']), 2)
+        
+        # Verify all likes are by Carlos
+        for like in likes_data['src']:
+            self.assertEqual(like['type'], 'like')
+            self.assertEqual(like['author']['displayName'], 'Carlos')
+            self.assertIn('published', like)
+            self.assertIn('id', like)
+            self.assertIn('object', like)
+    
+    def test_liked_by_fqid_invalid_format(self):
+        """
+        Test: GET /api/authors/{AUTHOR_FQID}/liked with invalid FQID
+        """
+        invalid_fqid = "invalid-author-fqid"
+        
+        response = self.client.get(f'/api/authors/{invalid_fqid}/liked/')
+        
+        self.assertEqual(response.status_code, 400)
+        error_data = response.json()
+        self.assertIn('error', error_data)
+    
+    def test_like_detail_by_fqid_success(self):
+        """
+        Test: GET /api/liked/{LIKE_FQID}
+        [local] Get like by FQID
+        """
+        # Create a like
+        like = Like.objects.create(author=self.author2, post=self.public_post)
+        
+        # Create like FQID
+        like_fqid = f"http://localhost:8000/api/authors/{self.author2.id}/liked/{like.id}"
+        
+        response = self.client.get(f'/api/liked/{like_fqid}/')
+        
+        self.assertEqual(response.status_code, 200)
+        like_data = response.json()
+        
+        # Check response format
+        self.assertEqual(like_data['type'], 'like')
+        self.assertEqual(like_data['author']['displayName'], 'Carlos')
+        self.assertIn('published', like_data)
+        self.assertIn('id', like_data)
+        self.assertIn('object', like_data)
+    
+    def test_like_detail_by_fqid_invalid_format(self):
+        """
+        Test: GET /api/liked/{LIKE_FQID} with invalid FQID
+        """
+        invalid_fqid = "invalid-like-fqid"
+        
+        response = self.client.get(f'/api/liked/{invalid_fqid}/')
+        
+        self.assertEqual(response.status_code, 400)
+        error_data = response.json()
+        self.assertIn('error', error_data)
+    
+    def test_like_detail_by_fqid_nonexistent(self):
+        """
+        Test: GET /api/liked/{LIKE_FQID} with nonexistent like
+        """
+        nonexistent_fqid = f"http://localhost:8000/api/authors/{self.author2.id}/liked/99999999-9999-9999-9999-999999999999"
+        
+        response = self.client.get(f'/api/liked/{nonexistent_fqid}/')
+        
+        self.assertEqual(response.status_code, 404)
+
+
+    # ========== MALFORMED DATA TESTS ==========
+    
+    def test_like_post_malformed_json(self):
+        """
+        Test: POST /api/likes/ with malformed JSON
+        Should return error, not HTTP 200 OK
+        """
+        self.client.login(username='Carlos', password='ferrari2')
+        
+        malformed_data = '{"post_id": "invalid-uuid"'  # Missing closing brace
+        
+        response = self.client.post(
+            '/api/likes/',
+            data=malformed_data,
+            content_type='application/json'
+        )
+        
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 500])
+    
+    def test_like_post_invalid_uuid(self):
+        """
+        Test: POST /api/likes/ with invalid UUID
+        Should return error, not HTTP 200 OK
+        """
+        self.client.login(username='Carlos', password='ferrari2')
+        
+        invalid_data = {
+            "post_id": "not-a-uuid"
+        }
+        
+        response = self.client.post(
+            '/api/likes/',
+            data=json.dumps(invalid_data),
+            content_type='application/json'
+        )
+        
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 404])
+    
+    def test_like_post_missing_post_id(self):
+        """
+        Test: POST /api/likes/ with missing post_id field
+        Should return error, not HTTP 200 OK
+        """
+        self.client.login(username='Carlos', password='ferrari2')
+        
+        invalid_data = {
+            "comment": "some comment"  # Wrong field
+        }
+        
+        response = self.client.post(
+            '/api/likes/',
+            data=json.dumps(invalid_data),
+            content_type='application/json'
+        )
+        
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 500])
+    
+    def test_like_post_nonexistent_post(self):
+        """
+        Test: POST /api/likes/ with nonexistent post ID
+        Should return error, not HTTP 200 OK
+        """
+        self.client.login(username='Carlos', password='ferrari2')
+        
+        invalid_data = {
+            "post_id": "99999999-9999-9999-9999-999999999999"
+        }
+        
+        response = self.client.post(
+            '/api/likes/',
+            data=json.dumps(invalid_data),
+            content_type='application/json'
+        )
+        
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 404])
+    
+    def test_get_post_likes_invalid_uuid(self):
+        """
+        Test: GET /api/authors/{AUTHOR_ID}/entries/{POST_ID}/likes/ with invalid UUIDs
+        Should return error, not HTTP 200 OK
+        """
+        # Invalid author ID
+        response = self.client.get(f'/api/authors/not-a-uuid/entries/{self.public_post.id}/likes/')
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 404])
+        
+        # Invalid post ID
+        response = self.client.get(f'/api/authors/{self.author1.id}/entries/not-a-uuid/likes/')
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 404])
+    
+    def test_get_post_likes_nonexistent_author(self):
+        """
+        Test: GET /api/authors/{AUTHOR_ID}/entries/{POST_ID}/likes/ with nonexistent author
+        Should return error, not HTTP 200 OK
+        """
+        response = self.client.get(f'/api/authors/99999999-9999-9999-9999-999999999999/entries/{self.public_post.id}/likes/')
+        
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 404])
+    
+    def test_get_post_likes_nonexistent_post(self):
+        """
+        Test: GET /api/authors/{AUTHOR_ID}/entries/{POST_ID}/likes/ with nonexistent post
+        Should return error, not HTTP 200 OK
+        """
+        response = self.client.get(f'/api/authors/{self.author1.id}/entries/99999999-9999-9999-9999-999999999999/likes/')
+        
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 404])
+    
+    def test_author_liked_list_invalid_uuid(self):
+        """
+        Test: GET /api/authors/{AUTHOR_ID}/liked/ with invalid UUID
+        Should return error, not HTTP 200 OK
+        """
+        response = self.client.get('/api/authors/not-a-uuid/liked/')
+        
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 404])
+    
+    def test_author_liked_list_nonexistent_author(self):
+        """
+        Test: GET /api/authors/{AUTHOR_ID}/liked/ with nonexistent author
+        Should return error, not HTTP 200 OK
+        """
+        response = self.client.get('/api/authors/99999999-9999-9999-9999-999999999999/liked/')
+        
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 404])
+    
+    def test_author_liked_detail_invalid_uuids(self):
+        """
+        Test: GET /api/authors/{AUTHOR_ID}/liked/{LIKE_ID}/ with invalid UUIDs
+        Should return error, not HTTP 200 OK
+        """
+        # Create a like for testing
+        like = Like.objects.create(author=self.author2, post=self.public_post)
+        
+        # Invalid author ID
+        response = self.client.get(f'/api/authors/not-a-uuid/liked/{like.id}/')
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 404])
+        
+        # Invalid like ID
+        response = self.client.get(f'/api/authors/{self.author2.id}/liked/not-a-uuid/')
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 404])
+    
+    def test_author_liked_detail_nonexistent(self):
+        """
+        Test: GET /api/authors/{AUTHOR_ID}/liked/{LIKE_ID}/ with nonexistent IDs
+        Should return error, not HTTP 200 OK
+        """
+        # Create a like for testing
+        like = Like.objects.create(author=self.author2, post=self.public_post)
+        
+        # Nonexistent author
+        response = self.client.get(f'/api/authors/99999999-9999-9999-9999-999999999999/liked/{like.id}/')
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 404])
+        
+        # Nonexistent like
+        response = self.client.get(f'/api/authors/{self.author2.id}/liked/99999999-9999-9999-9999-999999999999/')
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 404])
+    
+    def test_likes_by_entry_fqid_malformed_fqid(self):
+        """
+        Test: GET /api/entries/{ENTRY_FQID}/likes/ with malformed FQID
+        Should return error, not HTTP 200 OK
+        """
+        malformed_fqid = "not-a-valid-fqid"
+        
+        response = self.client.get(f'/api/entries/{malformed_fqid}/likes/')
+        
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 500])
+    
+    def test_likes_by_entry_fqid_nonexistent_post(self):
+        """
+        Test: GET /api/entries/{ENTRY_FQID}/likes/ with nonexistent post in FQID
+        Should return error, not HTTP 200 OK
+        """
+        nonexistent_fqid = f"http://localhost:8000/api/authors/{self.author1.id}/entries/99999999-9999-9999-9999-999999999999"
+        
+        response = self.client.get(f'/api/entries/{nonexistent_fqid}/likes/')
+        
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 404])
+    
+    def test_comment_likes_by_fqid_malformed_fqid(self):
+        """
+        Test: GET /api/authors/{AUTHOR_ID}/entries/{POST_ID}/comments/{COMMENT_FQID}/likes/ with malformed FQID
+        Should return error, not HTTP 200 OK
+        """
+        malformed_fqid = "not-a-valid-comment-fqid"
+        
+        response = self.client.get(f'/api/authors/{self.author1.id}/entries/{self.public_post.id}/comments/{malformed_fqid}/likes/')
+        
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 500])
+    
+    def test_comment_likes_by_fqid_nonexistent_comment(self):
+        """
+        Test: GET /api/authors/{AUTHOR_ID}/entries/{POST_ID}/comments/{COMMENT_FQID}/likes/ with nonexistent comment
+        Should return error, not HTTP 200 OK
+        """
+        nonexistent_fqid = f"http://localhost:8000/api/authors/{self.author2.id}/commented/99999999-9999-9999-9999-999999999999"
+        
+        response = self.client.get(f'/api/authors/{self.author1.id}/entries/{self.public_post.id}/comments/{nonexistent_fqid}/likes/')
+        
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 404])
+    
+    def test_liked_by_fqid_malformed_fqid(self):
+        """
+        Test: GET /api/authors/{AUTHOR_FQID}/liked/ with malformed FQID
+        Should return error, not HTTP 200 OK
+        """
+        malformed_fqid = "not-a-valid-author-fqid"
+        
+        response = self.client.get(f'/api/authors/{malformed_fqid}/liked/')
+        
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 500])
+    
+    def test_liked_by_fqid_nonexistent_author(self):
+        """
+        Test: GET /api/authors/{AUTHOR_FQID}/liked/ with nonexistent author
+        Should return error, not HTTP 200 OK
+        """
+        nonexistent_fqid = f"http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999"
+        
+        response = self.client.get(f'/api/authors/{nonexistent_fqid}/liked/')
+        
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 404])
+    
+    def test_like_detail_by_fqid_malformed_fqid(self):
+        """
+        Test: GET /api/liked/{LIKE_FQID}/ with malformed FQID
+        Should return error, not HTTP 200 OK
+        """
+        malformed_fqid = "not-a-valid-like-fqid"
+        
+        response = self.client.get(f'/api/liked/{malformed_fqid}/')
+        
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 500])
+    
+    def test_like_detail_by_fqid_nonexistent_like(self):
+        """
+        Test: GET /api/liked/{LIKE_FQID}/ with nonexistent like
+        Should return error, not HTTP 200 OK
+        """
+        nonexistent_fqid = f"http://localhost:8000/api/authors/{self.author2.id}/liked/99999999-9999-9999-9999-999999999999"
+        
+        response = self.client.get(f'/api/liked/{nonexistent_fqid}/')
+        
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn(response.status_code, [400, 404])
+
+    def test_likes_visibility_controls(self):
+        """
+        Test: Likes are only sent for public and unlisted entries
+        """
+        # Create a like on friends-only post by Carlos
+        like = Like.objects.create(
+            author=self.author2, 
+            post=self.friends_post
+        )
+        
+        # Test 1: Even post author cannot see likes on friends-only post
+        self.client.login(username='Charles', password='ferrari')
+        entry_fqid = f"http://localhost:8000/api/authors/{self.author1.id}/entries/{self.friends_post.id}"
+        response = self.client.get(f'/api/entries/{entry_fqid}/likes/')
+        self.assertEqual(response.status_code, 200)
+        likes_data = response.json()
+        self.assertEqual(len(likes_data['src']), 0)  # Should be empty
+        
+        # Test 2: Comment author cannot see likes on friends-only post
+        self.client.login(username='Carlos', password='ferrari2')
+        response = self.client.get(f'/api/entries/{entry_fqid}/likes/')
+        self.assertEqual(response.status_code, 200)
+        likes_data = response.json()
+        self.assertEqual(len(likes_data['src']), 0)  # Should be empty
+        
+        # Test 3: Non-friend cannot see likes on friends-only post
+        self.client.login(username='Max', password='redbull')
+        response = self.client.get(f'/api/entries/{entry_fqid}/likes/')
+        self.assertEqual(response.status_code, 200)
+        likes_data = response.json()
+        self.assertEqual(len(likes_data['src']), 0)  # Should be empty
+        
+        # Test 4: Unauthenticated user cannot see likes on friends-only post
+        self.client.logout()
+        response = self.client.get(f'/api/entries/{entry_fqid}/likes/')
+        self.assertEqual(response.status_code, 200)
+        likes_data = response.json()
+        self.assertEqual(len(likes_data['src']), 0)  # Should be empty
+        
+        # Test 5: Likes on public posts are visible to everyone
+        public_like = Like.objects.create(
+            author=self.author2, 
+            post=self.public_post
+        )
+        
+        public_entry_fqid = f"http://localhost:8000/api/authors/{self.author1.id}/entries/{self.public_post.id}"
+        response = self.client.get(f'/api/entries/{public_entry_fqid}/likes/')
+        self.assertEqual(response.status_code, 200)
+        likes_data = response.json()
+        self.assertEqual(len(likes_data['src']), 1)  # Should show the like
 
 
