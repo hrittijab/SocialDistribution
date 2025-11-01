@@ -101,6 +101,7 @@ class Post(models.Model):
     def get_web_url(self):
         return f"{self.author.node_url}/authors/{self.author.id}/entries/{self.id}"
     
+    @property
     def render_content(self):
         '''Returns HTML-rendered version of the content safely.'''
         if self.content_type == 'text/markdown':
@@ -110,20 +111,22 @@ class Post(models.Model):
             html = renderer.render(ast)
 
             # Convert relative img src URLs to absolute MEDIA URLs
+            # Only convert relative URLs (not http/https/data URLs)
             html = re.sub(
                 r'<img src="(?!https?:|data:)([^"]+)"',
                 rf'<img src="/{self._meta.model._meta.app_label}/{self.author.node_url}/img/\1"',
                 html
             )
-            # sanitize output
+            
+            # sanitize output - allow img tags with src for external URLs
             html = bleach.clean(
                 html,
                 tags=['p', 'br', 'strong', 'em', 'ul', 'ol', 'li', 'a', 'code', 'pre', 'blockquote', 'h1', 'h2', 'h3', 'img'],
                 attributes={
                     'a': ['href', 'title'],
-                    'img': {'src', 'alt', 'title'}
+                    'img': ['src', 'alt', 'title']
                     },
-                    protocols=['http', 'https', 'data',], #allow linked and base64 images
+                protocols=['http', 'https', 'data'], #allow linked and base64 images
                 strip=True
             )
             return html

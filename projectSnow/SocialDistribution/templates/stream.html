@@ -68,7 +68,11 @@ The following written with completion assistance from Anysphere, Cursor: Seems l
                         
                         {% if post.content %}
                         <div style="line-height: 1.9; font-size: 1rem; color: var(--text-secondary); margin-bottom: 1.5rem;">
+                            {% if post.content_type == "text/markdown" or post.content_type == "text/html" %}
+                            {{ post.render_content|safe }}
+                            {% else %}
                             {{ post.content|linebreaks }}
+                            {% endif %}
                         </div>
                         {% endif %}
                         
