@@ -15,6 +15,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth import login, authenticate, logout
 from django.contrib.auth.models import User
 from django.views.decorators.http import require_POST
+from django.views.decorators.csrf import csrf_exempt
 from django.contrib import messages
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import PermissionDenied
@@ -27,6 +28,7 @@ from django.core.exceptions import ObjectDoesNotExist
 import uuid
 import base64
 import binascii
+import re
 
 
 def _parse_basic_auth(header_value):
@@ -1500,6 +1502,7 @@ def like_detail_by_fqid_api(request, like_fqid):
         return JsonResponse({'error': str(e)}, status=404)
 
 
+@csrf_exempt
 @require_POST
 def inbox_api(request, author_id):
     """
