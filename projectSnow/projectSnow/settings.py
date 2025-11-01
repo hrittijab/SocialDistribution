@@ -39,7 +39,6 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
-    'corsheaders',
     'SocialDistribution',
 ]
 
@@ -139,3 +138,18 @@ LOGIN_REDIRECT_URL = '/stream/'
 LOGOUT_REDIRECT_URL = '/'
 
 ANONYMOUS_USER_REDIRECT = '/'
+
+# Security Settings - Prevent XSS by restricting CORS
+# Note: UI only communicates with same-origin web server
+# Remote nodes use Basic Auth (not browser-based) so CORS is not needed
+# CORS headers package is installed but not configured to deny all cross-origin requests
+
+# Django REST Framework settings
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.SessionAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+}
