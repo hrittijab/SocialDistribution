@@ -231,7 +231,7 @@ def stream_view(request):
     for post in posts:
         post.comments_count = post.comments.filter(is_deleted=False).count()
         post.likes_count = post.likes.filter(is_deleted=False).count()
-        post.rendered_content = post.render_content()
+        post.rendered_content = post.render_content
 
     return render(request, "stream.html", {
         "posts": posts,
@@ -359,7 +359,7 @@ def entry_detail_view(request, author_id, post_id):
         "post": entry,
         "author": author,
         "comments": comments,
-        "rendered_content": entry.render_content()
+        "rendered_content": entry.render_content
     })
 
 

@@ -33,7 +33,7 @@ class PostSerializer(serializers.ModelSerializer):
         fields = ['id', 'title', 'description', 'content', 'content_type', 'visibility', 'image', 'rendered_content']
 
     def get_rendered_content(self, obj):
-        return obj.render_content()
+        return obj.render_content
 
     def to_representation(self, instance):
         comments_list = instance.comments.filter(is_deleted=False).order_by('-published')[:5]
@@ -76,7 +76,7 @@ class PostSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         """Create and return a new post, converting markdown if needed"""
         post = Post.objects.create(**validated_data)
-        post.rendered_content = post.render_content()
+        post.rendered_content = post.render_content
 
         return post
         
