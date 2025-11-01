@@ -7,38 +7,102 @@ Responses taken from ChatGPT: check that the front end is talking to the apis an
 {% block title %}Edit Profile - Social Distribution{% endblock %}
 
 {% block content %}
-<div style="max-width: 600px; margin: 2rem auto;">
+<style>
+    .form-group {
+        display: flex;
+        align-items: flex-start;
+        gap: 1.5rem;
+        margin-bottom: 1.75rem;
+        padding: 0 0.5rem;
+    }
+    
+    .form-label {
+        min-width: 120px;
+        padding-top: 0.75rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        font-family: 'Georgia', serif;
+    }
+    
+    .form-input-wrapper {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .form-input {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--pastel-border);
+        border-radius: 8px;
+        font-size: 0.95rem;
+        background: var(--pastel-card);
+        color: var(--text-primary);
+        transition: all 0.2s ease;
+        font-family: 'Georgia', serif;
+    }
+    
+    .form-input:focus {
+        outline: none;
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(141, 110, 99, 0.1);
+    }
+    
+    .form-textarea {
+        min-height: 120px;
+        resize: vertical;
+        font-family: 'Georgia', serif;
+    }
+    
+    .form-help-text {
+        color: var(--text-muted);
+        font-size: 0.875rem;
+        margin-top: 0.5rem;
+        font-family: 'Georgia', serif;
+    }
+</style>
+
+<div style="max-width: 700px; margin: 2rem auto;">
     <div class="card">
-        <div class="card-header">
-            <h2 class="card-title">Edit Profile</h2>
+        <div class="card-header" style="padding: 2rem 2.5rem 1.5rem 2.5rem;">
+            <h2 class="card-title" style="margin: 0;">Edit Profile</h2>
         </div>
-        <div class="card-body">
+        <div class="card-body" style="padding: 2.5rem;">
             <form id="editProfileForm">
                 {% csrf_token %}
                 
                 <div class="form-group">
                     <label class="form-label" for="author_name">Display Name</label>
-                    <input type="text" id="author_name" name="author_name" class="form-input" value="{{ author.author_name }}" required>
+                    <div class="form-input-wrapper">
+                        <input type="text" id="author_name" name="author_name" class="form-input" value="{{ author.author_name }}" required>
+                    </div>
                 </div>
                 
                 <div class="form-group">
                     <label class="form-label" for="github">GitHub URL</label>
-                    <input type="url" id="github" name="github" class="form-input" value="{{ author.github|default_if_none:'' }}" placeholder="https://github.com/yourusername">  
+                    <div class="form-input-wrapper">
+                        <input type="url" id="github" name="github" class="form-input" value="{{ author.github|default_if_none:'' }}" placeholder="https://github.com/yourusername">
+                    </div>
                 </div>
                 
                 <div class="form-group">
                     <label class="form-label" for="profile_image">Profile Image URL</label>
-                    <input type="url" id="profile_image" name="profile_image" class="form-input" value="{{ author.profile_image|default_if_none:'' }}" placeholder="https://example.com/image.jpg">
-                    <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.5rem;">
-                        Enter a URL to your profile image
+                    <div class="form-input-wrapper">
+                        <input type="url" id="profile_image" name="profile_image" class="form-input" value="{{ author.profile_image|default_if_none:'' }}" placeholder="https://example.com/image.jpg">
+                        <div class="form-help-text">
+                            Enter a URL to your profile image
+                        </div>
                     </div>
                 </div>
+                
                 <div class="form-group">
-                  <label class="form-label" for="description">Description</label>
-                  <textarea id="description" name="description" class="form-input" rows="4">{{ author.description|default_if_none:'' }}</textarea>
+                    <label class="form-label" for="description">Description</label>
+                    <div class="form-input-wrapper">
+                        <textarea id="description" name="description" class="form-input form-textarea" rows="4">{{ author.description|default_if_none:'' }}</textarea>
+                    </div>
                 </div>
 
-                <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 2rem;">
+                <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 2.5rem; padding: 1rem 0.5rem 0 0.5rem;">
                     <a href="{% url 'profile' author.id %}" class="btn btn-secondary">Cancel</a>
                     <button type="submit" class="btn btn-primary" id="saveBtn">Save Changes</button>
                 </div>

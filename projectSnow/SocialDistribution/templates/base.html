@@ -8,33 +8,106 @@ The following written with completion assistance from Anysphere, Cursor: Given t
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Social Distribution{% endblock %}</title>
     {% load static %}
-    <link rel="stylesheet" href="{% static 'css/modern.css' %}">
+    <link rel="stylesheet" href="{% static 'css/pastel-theme.css' %}">
+    <style>
+        .alert-container {
+            max-width: 960px;
+            margin: 1rem auto;
+            padding: 0 1.25rem;
+        }
+
+        .alert {
+            border-radius: 8px;
+            padding: 0.85rem 1.1rem;
+            margin-bottom: 0.75rem;
+            font-size: 0.95rem;
+            font-weight: 500;
+            border: 1px solid transparent;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+        }
+
+        .alert-success {
+            background: #edf7ed;
+            border-color: #c8e6c9;
+            color: #256029;
+        }
+
+        .alert-error,
+        .alert-danger {
+            background: #fdecea;
+            border-color: #f5c2c0;
+            color: #842029;
+        }
+
+        .alert-warning {
+            background: #fff4e5;
+            border-color: #fcd9b6;
+            color: #8a4b16;
+        }
+
+        .alert-info {
+            background: #e7f1ff;
+            border-color: #b6d4fe;
+            color: #084298;
+        }
+    </style>
     {% block extra_css %}{% endblock %}
 </head>
 <body>
     <header class="header">
         <div class="header-content">
+            {% if user.is_authenticated %}
+            <a href="{% url 'stream' %}" class="logo">Social Distribution</a>
+            {% else %}
             <a href="{% url 'home' %}" class="logo">Social Distribution</a>
+            {% endif %}
             <nav>
-                <ul class="nav-links">
-                    {% if user.is_authenticated %}
-                    <li><a href="{% url 'stream' %}">Stream</a></li>
-                    <li><a href="{% url 'authors-list' %}">Authors</a></li>
-                    <li><a href="{% url 'entry-create' %}">Create Post</a></li>
+                {% if user.is_authenticated %}
+                <div class="nav-main">
                     {% if user.author %}
-                    <li><a href="{% url 'profile' user.author.id %}">Profile</a></li>
+                    <a href="{% url 'profile' user.author.id %}" class="nav-profile-link">
+                        {% if user.author.profile_image %}
+                        <img src="{{ user.author.profile_image }}" alt="{{ user.author.author_name }}" class="nav-profile-img">
+                        {% else %}
+                        <div class="nav-profile-img nav-profile-placeholder">
+                            {{ user.author.author_name|slice:":2"|upper }}
+                        </div>
+                        {% endif %}
+                    </a>
                     {% endif %}
-                    <li><a href="{% url 'logout' %}">Logout</a></li>
-                    {% else %}
-                    <li><a href="{% url 'login' %}">Login</a></li>
-                    <li><a href="{% url 'signup' %}">Sign Up</a></li>
-                    {% endif %}
-                </ul>
+                    <div class="nav-menu">
+                        <button class="nav-menu-btn" onclick="toggleNavMenu()" aria-label="Menu">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="3" y1="6" x2="21" y2="6"/>
+                                <line x1="3" y1="12" x2="21" y2="12"/>
+                                <line x1="3" y1="18" x2="21" y2="18"/>
+                            </svg>
+                        </button>
+                        <div class="nav-dropdown" id="navDropdown">
+                            <a href="{% url 'authors-list' %}">Authors</a>
+                            <a href="{% url 'entry-create' %}">Create Post</a>
+                            <a href="{% url 'logout' %}">Logout</a>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="nav-auth">
+                    <a href="{% url 'login' %}">Login</a>
+                    <a href="{% url 'signup' %}" class="btn btn-primary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">Sign Up</a>
+                </div>
+                {% endif %}
             </nav>
         </div>
     </header>
 
     <main class="main-content">
+        {% if messages %}
+        <div class="alert-container">
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
         {% block content %}{% endblock %}
     </main>
 
@@ -95,12 +168,13 @@ The following written with completion assistance from Anysphere, Cursor: Given t
         }
 
         .share-modal-content {
-            background: var(--white);
+            background: var(--pastel-card);
             border-radius: 12px;
             width: 90%;
             max-width: 500px;
-            box-shadow: var(--shadow-lg);
+            box-shadow: 0 8px 32px var(--pastel-shadow);
             animation: modalSlideIn 0.3s ease-out;
+            border: 2px solid var(--pastel-border);
         }
 
         @keyframes modalSlideIn {
@@ -119,14 +193,16 @@ The following written with completion assistance from Anysphere, Cursor: Given t
             justify-content: space-between;
             align-items: center;
             padding: 1.5rem;
-            border-bottom: 1px solid var(--border-gray);
+            border-bottom: 1px solid var(--pastel-border);
+            background: var(--pastel-bg);
         }
 
         .share-modal-header h3 {
             margin: 0;
-            color: var(--text-dark);
+            color: var(--text-primary);
             font-size: 1.25rem;
             font-weight: 600;
+            font-family: 'Georgia', serif;
         }
 
         .share-modal-close {
@@ -134,7 +210,7 @@ The following written with completion assistance from Anysphere, Cursor: Given t
             border: none;
             font-size: 1.5rem;
             cursor: pointer;
-            color: var(--neutral-gray);
+            color: var(--text-secondary);
             padding: 0;
             width: 30px;
             height: 30px;
@@ -146,7 +222,7 @@ The following written with completion assistance from Anysphere, Cursor: Given t
         }
 
         .share-modal-close:hover {
-            background-color: var(--light-gray);
+            background-color: var(--pastel-pink);
         }
 
         .share-modal-body {
@@ -161,7 +237,7 @@ The following written with completion assistance from Anysphere, Cursor: Given t
             display: block;
             margin-bottom: 0.5rem;
             font-weight: 500;
-            color: var(--text-dark);
+            color: var(--text-primary);
         }
 
         .share-url-input-group {
@@ -172,32 +248,39 @@ The following written with completion assistance from Anysphere, Cursor: Given t
         .share-url-input-group input {
             flex: 1;
             padding: 0.75rem;
-            border: 1px solid var(--border-gray);
-            border-radius: 6px;
+            border: 2px solid var(--pastel-border);
+            border-radius: 8px;
             font-size: 0.875rem;
-            background-color: var(--light-gray);
+            background-color: var(--pastel-pink);
+            font-family: 'Georgia', serif;
+        }
+
+        .share-url-input-group input:focus {
+            outline: none;
+            border-color: var(--primary);
         }
 
         .share-url-input-group button {
-            background: var(--primary-blue);
-            color: var(--white);
+            background: var(--primary);
+            color: white;
             border: none;
             padding: 0.75rem 1rem;
-            border-radius: 6px;
+            border-radius: 8px;
             cursor: pointer;
             font-weight: 500;
             transition: background-color 0.2s;
+            font-family: 'Georgia', serif;
         }
 
         .share-url-input-group button:hover {
-            background: var(--primary-blue);
-            opacity: 0.9;
+            background: var(--primary-hover);
+            transform: translateY(-1px);
         }
 
         .share-social-section p {
             margin: 0 0 1rem 0;
             font-weight: 500;
-            color: var(--text-dark);
+            color: var(--text-primary);
         }
 
         .share-social-icons {
@@ -210,23 +293,25 @@ The following written with completion assistance from Anysphere, Cursor: Given t
             display: flex;
             align-items: center;
             gap: 0.5rem;
-            background: var(--white);
-            border: 1px solid var(--border-gray);
+            background: var(--pastel-card);
+            border: 2px solid var(--pastel-border);
             padding: 0.75rem 1rem;
             border-radius: 8px;
             cursor: pointer;
             font-size: 0.875rem;
             font-weight: 500;
-            color: var(--text-dark);
+            color: var(--text-primary);
             transition: all 0.2s;
             min-width: 120px;
             justify-content: center;
+            font-family: 'Georgia', serif;
         }
 
         .share-social-btn:hover {
-            background: var(--light-gray);
-            border-color: var(--primary-blue);
-            color: var(--primary-blue);
+            background: var(--pastel-pink);
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-1px);
         }
 
         .share-social-btn svg {
@@ -263,20 +348,20 @@ The following written with completion assistance from Anysphere, Cursor: Given t
             try {
                 document.execCommand('copy');
                 copyBtn.textContent = 'Copied!';
-                copyBtn.style.background = 'var(--success-green)';
+                copyBtn.style.background = 'var(--success)';
                 
                 setTimeout(() => {
                     copyBtn.textContent = 'Copy';
-                    copyBtn.style.background = 'var(--primary-blue)';
+                    copyBtn.style.background = 'var(--primary)';
                 }, 2000);
             } catch (err) {
                 navigator.clipboard.writeText(shareUrlInput.value).then(() => {
                     copyBtn.textContent = 'Copied!';
-                    copyBtn.style.background = 'var(--success-green)';
+                    copyBtn.style.background = 'var(--success)';
                     
                     setTimeout(() => {
                         copyBtn.textContent = 'Copy';
-                        copyBtn.style.background = 'var(--primary-blue)';
+                        copyBtn.style.background = 'var(--primary)';
                     }, 2000);
                 });
             }
@@ -301,6 +386,20 @@ The following written with completion assistance from Anysphere, Cursor: Given t
             const modal = document.getElementById('shareModal');
             if (event.target === modal) {
                 closeShareModal();
+            }
+        });
+        
+        function toggleNavMenu() {
+            const dropdown = document.getElementById('navDropdown');
+            dropdown.classList.toggle('show');
+        }
+        
+        // Close dropdown when clicking outside
+        document.addEventListener('click', function(event) {
+            const dropdown = document.getElementById('navDropdown');
+            const menuBtn = event.target.closest('.nav-menu-btn');
+            if (!dropdown || (!dropdown.contains(event.target) && !menuBtn)) {
+                if (dropdown) dropdown.classList.remove('show');
             }
         });
     </script>

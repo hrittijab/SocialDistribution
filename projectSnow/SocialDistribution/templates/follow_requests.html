@@ -12,90 +12,258 @@ The following written with completion assistance from Anysphere, Cursor: Seems l
 {% block title %}Follow Requests - Social Distribution{% endblock %}
 
 {% block content %}
-<!-- Follow Requests Header -->
-<div class="card">
-    <div class="card-header">
-        <h2 class="card-title">Follow Requests</h2>
-        <p style="color: var(--text-muted); margin-top: 0.5rem;">Manage incoming follow requests</p>
-    </div>
-</div>
+<style>
+    .follow-requests-page {
+        max-width: 600px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+    
+    .follow-requests-header {
+        margin-bottom: 2rem;
+    }
+    
+    .follow-requests-title {
+        font-size: 1.75rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        margin-bottom: 0.5rem;
+        font-family: 'Georgia', serif;
+    }
+    
+    .follow-requests-subtitle {
+        color: var(--text-muted);
+        font-size: 0.95rem;
+        margin-bottom: 1.5rem;
+    }
+    
+    .follow-requests-stats {
+        display: flex;
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+        padding: 1rem;
+        background: var(--pastel-card);
+        border-radius: 12px;
+        border: 1px solid var(--pastel-border);
+    }
+    
+    .follow-requests-stat {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.25rem;
+    }
+    
+    .follow-requests-stat-number {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--medium-brown);
+        font-family: 'Georgia', serif;
+    }
+    
+    .follow-requests-stat-label {
+        font-size: 0.85rem;
+        color: var(--text-muted);
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    
+    .follow-requests-list {
+        background: var(--pastel-card);
+        border: 1px solid var(--pastel-border);
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    
+    .follow-request-item {
+        display: flex;
+        align-items: center;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--pastel-border);
+        transition: background-color 0.2s ease;
+    }
+    
+    .follow-request-item:last-child {
+        border-bottom: none;
+    }
+    
+    .follow-request-item:hover {
+        background: var(--pastel-bg);
+    }
+    
+    .follow-request-avatar {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        object-fit: cover;
+        margin-right: 1rem;
+        flex-shrink: 0;
+        border: 2px solid var(--pastel-border);
+    }
+    
+    .follow-request-avatar-placeholder {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: var(--light-brown);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+        color: var(--dark-brown);
+        font-weight: 700;
+        margin-right: 1rem;
+        flex-shrink: 0;
+        border: 2px solid var(--pastel-border);
+    }
+    
+    .follow-request-info {
+        flex: 1;
+        min-width: 0;
+    }
+    
+    .follow-request-name {
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        margin-bottom: 0.25rem;
+        font-family: 'Georgia', serif;
+    }
+    
+    .follow-request-name a {
+        color: var(--text-primary);
+        text-decoration: none;
+    }
+    
+    .follow-request-name a:hover {
+        color: var(--primary);
+    }
+    
+    .follow-request-time {
+        font-size: 0.875rem;
+        color: var(--text-muted);
+        font-family: 'Georgia', serif;
+    }
+    
+    .follow-request-actions {
+        display: flex;
+        gap: 0.5rem;
+        margin-left: auto;
+    }
+    
+    .follow-request-btn {
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 0.85rem;
+        cursor: pointer;
+        border: none;
+        transition: all 0.2s ease;
+        font-family: 'Georgia', serif;
+        white-space: nowrap;
+        text-decoration: none;
+        display: inline-block;
+    }
+    
+    .follow-request-btn.accept {
+        background: #5f6b3a;
+        color: white;
+    }
+    
+    .follow-request-btn.accept:hover {
+        background: #4a5230;
+    }
+    
+    .follow-request-btn.reject {
+        background: #92400e;
+        color: white;
+    }
+    
+    .follow-request-btn.reject:hover {
+        background: #78350f;
+    }
+    
+    .follow-request-btn.unfollow {
+        background: #92400e;
+        color: white;
+    }
+    
+    .follow-request-btn.unfollow:hover {
+        background: #78350f;
+    }
+    
+    .empty-state {
+        text-align: center;
+        padding: 3rem 2rem;
+        color: var(--text-muted);
+    }
+</style>
 
-<!-- Stats -->
-<div class="stats-grid">
-    <div class="stat-card">
-        <div class="stat-number">{{ pending_count }}</div>
-        <div class="stat-label">Pending</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-number">{{ accepted_count }}</div>
-        <div class="stat-label">Accepted</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-number">{{ rejected_count }}</div>
-        <div class="stat-label">Rejected</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-number">{{ follow_requests|length }}</div>
-        <div class="stat-label">Total</div>
-    </div>
-</div>
-
-<!-- Filter Options -->
-<div class="card">
-    <div class="card-body">
-        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
-            <button class="btn btn-primary">All Requests</button>
-            <button class="btn btn-secondary">Pending</button>
-            <button class="btn btn-secondary">Accepted</button>
-            <button class="btn btn-secondary">Rejected</button>
+<div class="follow-requests-page">
+    <div class="follow-requests-header">
+        <h1 class="follow-requests-title">Follow Requests</h1>
+        <p class="follow-requests-subtitle">Manage incoming follow requests</p>
+        
+        <!-- Stats -->
+        <div class="follow-requests-stats">
+            <div class="follow-requests-stat">
+                <div class="follow-requests-stat-number">{{ pending_count }}</div>
+                <div class="follow-requests-stat-label">Pending</div>
+            </div>
+            <div class="follow-requests-stat">
+                <div class="follow-requests-stat-number">{{ accepted_count }}</div>
+                <div class="follow-requests-stat-label">Accepted</div>
+            </div>
+            <div class="follow-requests-stat">
+                <div class="follow-requests-stat-number">{{ rejected_count }}</div>
+                <div class="follow-requests-stat-label">Rejected</div>
+            </div>
         </div>
     </div>
-</div>
-
-<!-- Follow Requests List -->
-<div class="grid grid-2">
-    {% for req in follow_requests %}
-    <div id="follow-request-{{ req.id }}" class="card">
-        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
-            <div style="display: flex; gap: 1rem; align-items: center;">
+    
+    <!-- Follow Requests List -->
+    <div class="follow-requests-list">
+        {% if follow_requests %}
+            {% for req in follow_requests %}
+            <div id="follow-request-{{ req.id }}" class="follow-request-item">
                 <!-- Avatar -->
-                <div class="card-avatar" style="background: var(--light-blue); color: var(--primary-blue);">
-                    {{ req.follower.author_name|slice:":2"|upper }}
-                </div>
-
-                <div>
-                    <h3 style="margin-bottom: 0.25rem;">{{ req.follower.author_name }}</h3>
-                    <p style="color: var(--text-muted); margin: 0;">{{ req.created_at|timesince }} ago</p>
-                </div>
-            </div>
-
-            <!-- Status -->
-            <span id="status-{{ req.id }}" class="status-tag status-{{ req.status }}">
-                {{ req.status|title }}
-            </span>
-        </div>
-
-        <div class="card-body">
-            <p style="margin-bottom: 1rem; color: var(--text-muted);">
-                {% if req.follower.github %}GitHub: {{ req.follower.github }}{% else %}No additional info available.{% endif %}
-            </p>
-
-            <div id="actions-{{ req.id }}" style="display: flex; gap: 1rem;">
-                {% if req.status == "pending" %}
-                    <button class="btn btn-success" onclick="acceptRequest('{{ req.id }}')">Accept</button>
-                    <button class="btn btn-danger" onclick="rejectRequest('{{ req.id }}')">Reject</button>
-                {% elif req.status == "accepted" %}
-                    <button class="btn btn-danger" onclick="unfollow('{{ req.id }}')">Unfollow</button>
-                {% elif req.status == "rejected" %}
-                    <button class="btn btn-primary" onclick="acceptRequest('{{ req.id }}')">Accept Now</button>
+                {% if req.follower.profile_image %}
+                    <img src="{{ req.follower.profile_image }}" alt="{{ req.follower.author_name }}" class="follow-request-avatar">
+                {% else %}
+                    <div class="follow-request-avatar-placeholder">
+                        {{ req.follower.author_name|slice:":2"|upper }}
+                    </div>
                 {% endif %}
-                <a href="{% url 'profile' req.follower.id %}" class="btn btn-secondary">View Profile</a>
+                
+                <!-- Info -->
+                <div class="follow-request-info">
+                    <div class="follow-request-name">
+                        <a href="{% url 'profile' req.follower.id %}">{{ req.follower.author_name }}</a>
+                    </div>
+                    <div class="follow-request-time">{{ req.created_at|timesince }} ago</div>
+                </div>
+                
+                <!-- Actions -->
+                <div id="actions-{{ req.id }}" class="follow-request-actions">
+                    {% if req.status == "pending" %}
+                        <button class="follow-request-btn accept" onclick="acceptRequest('{{ req.id }}')">Accept</button>
+                        <button class="follow-request-btn reject" onclick="rejectRequest('{{ req.id }}')">Reject</button>
+                    {% elif req.status == "accepted" %}
+                        <button class="follow-request-btn unfollow" onclick="unfollow('{{ req.id }}')">Unfollow</button>
+                    {% elif req.status == "rejected" %}
+                        <button class="follow-request-btn accept" onclick="acceptRequest('{{ req.id }}')">Accept</button>
+                    {% endif %}
+                </div>
             </div>
-        </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state">
+                <h3 style="margin-bottom: 0.5rem;">No follow requests</h3>
+                <p>You don't have any follow requests at the moment.</p>
+            </div>
+        {% endif %}
     </div>
-    {% empty %}
-        <p>No follow requests.</p>
-    {% endfor %}
 </div>
 
 <script>
@@ -114,19 +282,14 @@ async function acceptRequest(followID) {
         const data = await response.json();
         
         if (response.ok) {
-            const statusTag = document.getElementById('status-' + followID);
             const actionsDiv = document.getElementById('actions-' + followID);
-            const profileLink = actionsDiv.querySelector('a').href;
-            
-            statusTag.textContent = 'Accepted';
-            statusTag.className = 'status-tag status-accepted';
             
             actionsDiv.innerHTML = `
-                <button class="btn btn-danger" onclick="unfollow('${followID}')">Unfollow</button>
-                <a href="${profileLink}" class="btn btn-secondary">View Profile</a>
+                <button class="follow-request-btn unfollow" onclick="unfollow('${followID}')">Unfollow</button>
             `;
             
-            alert("Follow request accepted!");
+            // Update stats if needed
+            location.reload();
         } else {
             alert(`Error: ${data.error || 'Failed to accept follow request'}`);
         }
@@ -151,19 +314,14 @@ async function rejectRequest(followID) {
         const data = await response.json();
         
         if (response.ok) {
-            const statusTag = document.getElementById('status-' + followID);
             const actionsDiv = document.getElementById('actions-' + followID);
-            const profileLink = actionsDiv.querySelector('a').href;
-            
-            statusTag.textContent = 'Rejected';
-            statusTag.className = 'status-tag status-rejected';
             
             actionsDiv.innerHTML = `
-                <button class="btn btn-primary" onclick="acceptRequest('${followID}')">Accept Now</button>
-                <a href="${profileLink}" class="btn btn-secondary">View Profile</a>
+                <button class="follow-request-btn accept" onclick="acceptRequest('${followID}')">Accept</button>
             `;
             
-            alert("Follow request rejected!");
+            // Update stats if needed
+            location.reload();
         } else {
             alert(`Error: ${data.error || 'Failed to reject follow request'}`);
         }
@@ -193,8 +351,8 @@ async function unfollow(followID) {
             requestCard.style.opacity = '0';
             setTimeout(() => {
                 requestCard.remove();
+                location.reload();
             }, 300);
-            alert("Unfollowed successfully!");
         } else {
             alert(`Error: ${data.error || 'Failed to unfollow'}`);
         }

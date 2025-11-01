@@ -7,200 +7,224 @@ Responses from ChatGPT: Seems like backend is not using API responses...edit to 
 {% extends "base.html" %}
 
 {% block title %}{{ profile_author.author_name }} - Profile{% endblock %}
-    <p style="font-size:12px;color:#888">
-    debug author_id: {{ profile_author.id }} · raw desc: {{ profile_author.description|default:"<empty>" }}
-    </p>
 
 {% block content %}
 <!-- Profile Header -->
-<div class="card">
-    <div class="card-body" style="display: flex; gap: 2rem; align-items: flex-start; flex-wrap: wrap; position: relative;">
-        <!-- Profile Image -->
+<div class="profile-header">
+    <div class="container" style="max-width: 1200px; margin: 0 auto; padding: 0 2rem;">
+    <div class="profile-info">
+        <!-- Profile Avatar -->
         {% if profile_author.profile_image %}
-        <img src="{{ profile_author.profile_image }}" alt="{{ profile_author.author_name }}" style="width: 120px; height: 120px; border-radius: 50%; object-fit: cover;">
+        <img src="{{ profile_author.profile_image }}" alt="{{ profile_author.author_name }}" class="profile-avatar">
         {% else %}
-        <div style="width: 120px; height: 120px; border-radius: 50%; background: var(--light-blue); display: flex; align-items: center; justify-content: center; font-size: 3rem; color: var(--primary-blue);">
+        <div class="profile-avatar" style="display: flex; align-items: center; justify-content: center; background: #94a3b8; color: white; font-size: 2.5rem; font-weight: 700;">
             {{ profile_author.author_name|slice:":2"|upper }}
         </div>
         {% endif %}
-        
-        <!-- Profile Info -->
-        <div style="flex: 1;">
-            <h1 style="font-size: 2rem; margin-bottom: 0.5rem;">{{ profile_author.author_name }}</h1>
-            {% if profile_author.description %}
-                <p style="color: var(--text-muted); margin-bottom: 1rem;">
-                    {{ profile_author.description }}
-                </p>
-            {% else %}
-                <p style="color: var(--text-muted); margin-bottom: 1rem; font-style: italic;">
-                    No bio yet
-                </p>
-            {% endif %}
 
-        </div>
-        
-        <!-- Action Buttons (Right Corner) -->
-            <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-left: auto;">
-            {% if user.is_authenticated and user.author and user.author.id == profile_author.id %}
-                <!-- Owner view -->
-                <a href="{% url 'profile-edit' %}" class="btn btn-primary" style="white-space: nowrap;">
-                Edit Profile
-                </a>
-            {% else %}
-                <!-- Viewer (not owner) view -->
-                <button id="followBtn"
-                        class="btn {% if follow_status in 'accepted,pending' %}btn-secondary{% else %}btn-primary{% endif %}"
-                        onclick="toggleFollow('{{ profile_author.id }}')"
-                        style="white-space: nowrap;">
-                {% if follow_status == 'accepted' %}Unfollow
-                {% elif follow_status == 'pending' %}Pending
-                {% else %}Follow
+        <!-- Profile Details -->
+        <div class="profile-details" style="flex: 1;">
+            <!-- Name and Pronouns -->
+            <h1 class="profile-username">{{ profile_author.author_name }}</h1>
+            <div class="profile-role" style="font-weight: 500;">Content Creator</div>
+            
+            <!-- Stats and Button Row -->
+            <div style="display: flex; align-items: center; gap: 3rem; margin-bottom: 1rem;">
+                <div class="profile-stats">
+                    <div class="stat-item">
+                        <span class="stat-number">{{ posts.count }}</span>
+                        <span class="stat-label">Posts</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-number">{{ followers_count }}</span>
+                        <span class="stat-label">Followers</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-number">{{ following_count }}</span>
+                        <span class="stat-label">Following</span>
+                    </div>
+                </div>
+                
+                <!-- Action Button -->
+                {% if user.is_authenticated and user.author and user.author.id == profile_author.id %}
+                    <a href="{% url 'profile-edit' %}" class="btn btn-secondary" style="margin-left: auto;">
+                        Edit Profile
+                    </a>
+                {% else %}
+                    <button id="followBtn"
+                            onclick="toggleFollow('{{ profile_author.id }}')"
+                            style="margin-left: auto; padding: 0.75rem 1.5rem; border-radius: 8px; font-weight: 600; font-size: 0.95rem; cursor: pointer; border: none; transition: all 0.2s ease; white-space: nowrap;
+                            {% if follow_status == 'accepted' %}
+                                background: #92400e; color: white;
+                            {% elif follow_status == 'pending' %}
+                                background: #c2410c; color: white;
+                            {% else %}
+                                background: #4b5563; color: white;
+                            {% endif %}">
+                        {% if follow_status == 'accepted' %}Unfollow
+                        {% elif follow_status == 'pending' %}Pending...
+                        {% else %}Follow
+                        {% endif %}
+                    </button>
                 {% endif %}
-                </button>
-            {% endif %}
             </div>
+
+            <!-- Bio -->
+            {% if profile_author.description %}
+            <div class="profile-bio">
+                {{ profile_author.description }}
+            </div>
+            {% endif %}
+        </div>
     </div>
 </div>
 
-<!-- Stats -->
-<div class="stats-grid">
-    <div class="stat-card">
-        <div class="stat-number">{{ posts.count }}</div>
-        <div class="stat-label">Posts</div>
+<!-- Profile Posts Section -->
+<div style="max-width: 1200px; margin: 0 auto; padding: 2rem 2rem;">
+    <!-- Header -->
+    <h2 style="font-size: 1.75rem; font-weight: 700; color: var(--text-primary); font-family: 'Georgia', serif; margin: 0 0 2rem 0;">My Posts</h2>
+    
+    <!-- Filter Dropdown with Create Post -->
+    <div style="display: flex; gap: 0.75rem; margin-bottom: 2rem; flex-wrap: wrap; border-bottom: 2px solid var(--pastel-border); padding-bottom: 1rem; align-items: center;">
+        <div style="position: relative; display: flex; align-items: center;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 0.75rem; pointer-events: none; color: var(--text-secondary);">
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+            </svg>
+            <select id="filterDropdown" onchange="handleFilterChange(this.value)" style="font-size: 0.95rem; padding: 0.6rem 1.2rem; padding-left: 2.5rem; border: 1px solid var(--pastel-border); border-radius: 8px; background: var(--pastel-bg); color: var(--text-primary); cursor: pointer; font-family: 'Georgia', serif; appearance: none; background-image: url('data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'12\' viewBox=\'0 0 12 12\'%3E%3Cpath fill=\'%238D6E63\' d=\'M6 9L1 4h10z\'/%3E%3C/svg%3E'); background-repeat: no-repeat; background-position: right 0.75rem center; padding-right: 2.5rem;">
+                <option value="all" {% if current_filter == 'all' %}selected{% endif %}>All</option>
+                <option value="public" {% if current_filter == 'public' %}selected{% endif %}>Public</option>
+                <option value="friends" {% if current_filter == 'friends' %}selected{% endif %}>Friends</option>
+                <option value="unlisted" {% if current_filter == 'unlisted' %}selected{% endif %}>Unlisted</option>
+                <option value="images" {% if current_filter == 'images' %}selected{% endif %}>Images</option>
+            </select>
+        </div>
+        {% if user.is_authenticated and user.author and user.author == profile_author %}
+        <a href="{% url 'entry-create' %}" class="btn btn-primary" style="font-size: 0.95rem; padding: 0.6rem 1.2rem; margin-left: auto;">
+            Create Post
+        </a>
+        {% endif %}
     </div>
-    <div class="stat-card">
-        <div class="stat-number">{{ followers_count }}</div>
-        <div class="stat-label">Followers</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-number">{{ following_count }}</div>
-        <div class="stat-label">Following</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-number">{{ profile_author.likes.count }}</div>
-        <div class="stat-label">Likes Given</div>
-    </div>
-</div>
 
-<!-- Profile Posts -->
-<div class="card">
-    <div class="card-header">
-        <h3 class="card-title">Recent Posts</h3>
-    </div>
-    <div class="card-body">
-        {% if posts %}
-        <div class="grid">
-            {% for post in posts %}
-            <div class="card" style="padding: 0; overflow: hidden; margin-bottom: 2rem;">
-                <!-- Post Header -->
-                <div style="padding: 1rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color);">
+    <!-- Posts Display (Same as Stream) -->
+    {% if posts %}
+        {% for post in posts %}
+        <div class="post-card card" style="margin-bottom: 2rem; background: var(--pastel-card); border: 1px solid var(--pastel-border); box-shadow: 0 2px 8px var(--pastel-shadow);">
+            <!-- Post Header -->
+            <div style="padding: 1.25rem 1.75rem; display: flex; justify-content: space-between; align-items: center; background: var(--pastel-bg); border-bottom: 2px solid var(--pastel-border);">
+                <div style="display: flex; align-items: center; gap: 1rem;">
+                    {% if post.author.profile_image %}
+                    <img src="{{ post.author.profile_image }}" alt="{{ post.author.author_name }}" style="width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 3px solid white; box-shadow: 0 2px 8px var(--pastel-shadow);">
+                    {% else %}
+                    <div style="width: 56px; height: 56px; border-radius: 50%; background: var(--pastel-card); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; color: var(--dark-brown); font-weight: 700; border: 3px solid white; box-shadow: 0 2px 8px var(--pastel-shadow);">
+                        {{ post.author.author_name|slice:":2"|upper }}
+                    </div>
+                    {% endif %}
                     <div>
-                        <strong><a href="{% url 'entry-detail' post.author.id post.id %}" style="text-decoration: none; color: inherit;">{{ post.title }}</a></strong>
+                        <div style="font-size: 1.1rem; font-weight: 700; margin-bottom: 0.25rem;"><a href="{% url 'profile' post.author.id %}" style="color: var(--text-primary); text-decoration: none;">{{ post.author.author_name }}</a></div>
                         <div style="color: var(--text-muted); font-size: 0.875rem;">{{ post.published|timesince }} ago</div>
                     </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.75rem;">
                     <span class="status-tag status-{{ post.visibility|lower }}">{{ post.visibility }}</span>
-                </div>
-                
-                <!-- Main Content Area -->
-                <div style="background: white; padding: 2rem;">
-                    {% if post.image %}
-                    <img src="{{ post.image.url }}" alt="Post image" style="max-width: 100%; max-height: 400px; width: auto; height: auto; object-fit: contain; margin-bottom: 1rem;">
-                    {% endif %}
-                    
-                    {% if post.title %}
-                    <h3 style="margin: 0 0 1rem 0; color: var(--text-dark);">{{ post.title }}</h3>
-                    {% endif %}
-                    
-                    {% if post.content %}
-                    <div style="color: var(--text-color); line-height: 1.6;">
-                        {{ post.content|linebreaks }}
-                    </div>
-                    {% endif %}
-                    
-                    {% if not post.image and not post.title and not post.content %}
-                    <div style="color: var(--text-muted); font-style: italic;">
-                        Empty post
-                    </div>
+                    {% if user.is_authenticated and user.author and user.author == post.author %}
+                        <a href="{% url 'entry-edit' post.author.id post.id %}" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">
+                            Edit
+                        </a>
                     {% endif %}
                 </div>
-                
-                <!-- Interaction Bar -->
-                <div style="background: #f8f9fa; padding: 1rem; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--border-color);">
-                    <!-- Left: Like Button -->
-                    <button id="like-btn-{{ post.id }}" onclick="likePost('{{ post.id }}')" style="background: var(--primary-blue); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
-                        Like
-                    </button>
-                    
-                    <!-- Center: Comment Input -->
-                    <form onsubmit="addComment(event, '{{ post.id }}', '{{ post.author.id }}')" style="flex: 1; margin: 0 1rem;">
-                        {% csrf_token %}
-                        <input type="text" name="comment" id="comment-{{ post.id }}" placeholder="add comment" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem;" required>
-                    </form>
-                    
-                    <!-- Right: Share Button -->
-                    <button style="background: var(--primary-blue); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
-                        Share
-                    </button>
+            </div>
+            
+            <!-- Main Content Area -->
+            <div style="padding: 2rem 1.75rem;">
+                {% if post.image %}
+                <div style="margin-bottom: 1.5rem; text-align: center;">
+                    <img src="{{ post.image.url }}" alt="Post image" style="max-width: 100%; max-height: 600px; width: auto; height: auto; object-fit: contain; border-radius: 12px; box-shadow: 0 4px 16px rgba(163, 143, 157, 0.15);">
                 </div>
+                {% endif %}
                 
-                <!-- Like Count -->
-                <div id="like-section-{{ post.id }}" style="padding: 0.5rem 1rem; background: white; border-top: 1px solid var(--border-color); {% if post.likes_count == 0 %}display : none;{% endif %}">
-                    <strong style="color: var(--text-dark);"><span id="like-count-{{ post.id }}">{{ post.likes_count }}</span> <span id="like-text-{{ post.id }}">like{{ post.likes_count|pluralize }}</span></strong>
+                {% if post.title %}
+                <h3 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem; color: var(--text-primary); line-height: 1.4;">{{ post.title }}</h3>
+                {% endif %}
+                
+                {% if post.content %}
+                <div style="line-height: 1.9; font-size: 1rem; color: var(--text-secondary); margin-bottom: 1.5rem;">
+                    {{ post.content|linebreaks }}
                 </div>
+                {% endif %}
                 
-                <!-- Comments Count -->
-                {% if post.comments_count > 0 %}
-                <div style="padding: 0.5rem 1rem; background: white; border-top: 1px solid var(--border-color);">
-                    <a href="{% url 'entry-detail' post.author.id post.id %}" style="color: var(--text-muted); text-decoration: none; font-size: 0.875rem;">
-                        View all {{ post.comments_count }} comments
-                    </a>
+                {% if not post.image and not post.title and not post.content %}
+                <div class="text-muted" style="font-style: italic; padding: 2rem; text-align: center; background: var(--pastel-bg); border-radius: 8px;">
+                    Empty post
                 </div>
                 {% endif %}
             </div>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div style="text-align: center; padding: 3rem; color: var(--text-muted);">
-            <p>No posts yet.</p>
-            {% if user.is_authenticated and user.author and user.author == profile_author %}
-            <a href="{% url 'entry-create' %}" class="btn btn-primary" style="margin-top: 1rem;">Create Your First Post</a>
-            {% endif %}
-        </div>
-        {% endif %}
-    </div>
-</div>
-
-<!-- Recent Comments -->
-<div class="card">
-    <div class="card-header">
-        <h3 class="card-title">Recent Comments</h3>
-    </div>
-    <div class="card-body">
-        {% if profile_author.comments.all %}
-        <div class="grid">
-            {% for comment in profile_author.comments.all|slice:":5" %}
-            <div class="card" style="margin-bottom: 0;">
-                <div class="card-header">
-                    <div style="color: var(--text-muted); font-size: 0.875rem;">
-                        Commented on <a href="{% url 'entry-detail' comment.post.author.id comment.post.id %}">{{ comment.post.title }}</a>
+            
+            <!-- Interaction Bar -->
+            <div style="padding: 1.25rem 1.75rem; display: flex; align-items: center; gap: 1.5rem; border-top: 2px solid var(--pastel-border); background: var(--pastel-bg);">
+                <!-- All Icons Grouped on Left -->
+                <div style="display: flex; align-items: center; gap: 1rem;">
+                    <!-- Like -->
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <span id="like-count-display-{{ post.id }}" style="font-weight: 600; color: var(--text-primary); font-size: 0.95rem; {% if post.likes_count == 0 %}display: none;{% endif %}">
+                            <span id="like-count-{{ post.id }}">{{ post.likes_count }}</span>
+                        </span>
+                        <button id="like-btn-{{ post.id }}" onclick="likePost('{{ post.id }}')" class="btn btn-primary like-btn-icon" style="padding: 0.65rem 1.25rem; font-size: 0.9rem; background: transparent; border: none; color: var(--dark-brown);">
+                            <svg id="like-icon-{{ post.id }}" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                            </svg>
+                        </button>
                     </div>
-                    <div style="color: var(--text-muted); font-size: 0.875rem;">{{ comment.published|timesince }} ago</div>
-                </div>
-                <div class="card-body">
-                    <p>{{ comment.comment|truncatewords:20 }}</p>
+                    
+                    <!-- Comment -->
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <span id="comment-count-display-{{ post.id }}" style="font-weight: 600; color: var(--text-primary); font-size: 0.95rem; {% if post.comments_count == 0 %}display: none;{% endif %}">
+                            <span id="comment-count-{{ post.id }}">{{ post.comments_count }}</span>
+                        </span>
+                        <button onclick="openCommentsModal('{{ post.id }}', '{{ post.author.id }}')" class="btn btn-primary like-btn-icon" style="padding: 0.65rem 1.25rem; font-size: 0.9rem; background: transparent; color: var(--text-primary); border: none;">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    
+                    <!-- Share -->
+                    {% if post.visibility == "FRIENDS" %}
+                        <button class="btn btn-primary like-btn-icon" disabled title="Cannot share friends-only posts" style="padding: 0.65rem 1.25rem; font-size: 0.9rem; background: transparent; color: var(--text-muted); border: none; opacity: 0.5; cursor: not-allowed;">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+                                <polyline points="16 6 12 2 8 6"></polyline>
+                                <line x1="12" y1="2" x2="12" y2="15"></line>
+                            </svg>
+                        </button>
+                    {% else %}
+                        <button onclick="openShareModal('{{ post.id }}', '{{ post.author.id }}')" class="btn btn-primary like-btn-icon" style="padding: 0.65rem 1.25rem; font-size: 0.9rem; background: transparent; color: var(--text-primary); border: none;">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+                                <polyline points="16 6 12 2 8 6"></polyline>
+                                <line x1="12" y1="2" x2="12" y2="15"></line>
+                            </svg>
+                        </button>
+                    {% endif %}
                 </div>
             </div>
-            {% endfor %}
         </div>
-        {% else %}
-        <div style="text-align: center; padding: 2rem; color: var(--text-muted);">
-            <p>No comments yet.</p>
+        {% endfor %}
+    {% else %}
+        <div class="card" style="padding: 4rem 2rem; text-align: center; background: var(--pastel-bg);">
+            <h3 style="color: var(--text-primary); margin-bottom: 1rem; font-size: 1.5rem;">No posts yet</h3>
+            <p style="color: var(--text-secondary); margin-bottom: 2rem; font-size: 1.05rem;">Be the first to share something!</p>
+            {% if user.is_authenticated and user.author and user.author == profile_author %}
+            <a href="{% url 'entry-create' %}" class="btn btn-primary" style="padding: 0.85rem 2rem; font-size: 1rem;">Create Your First Post</a>
+            {% endif %}
         </div>
-        {% endif %}
-    </div>
+    {% endif %}
 </div>
 
 <script>
+function handleFilterChange(filterValue) {
+    window.location.href = `{% url 'profile' profile_author.id %}?filter=${filterValue}`;
+}
+
 function getCookie(name) {
   let cookieValue = null;
   if (document.cookie && document.cookie !== '') {
@@ -218,19 +242,20 @@ function getCookie(name) {
 
 function likePost(postId) {
     const likeBtn = document.getElementById('like-btn-' + postId);
-    const likeSection = document.getElementById('like-section-' + postId);
+    const likeCountDisplay = document.getElementById('like-count-display-' + postId);
     const likeCount = document.getElementById('like-count-' + postId);
-    const likeText = document.getElementById('like-text-' + postId);
     
-    const originalText = likeBtn.textContent;
     likeBtn.disabled = true;
-    likeBtn.textContent = '...';
+    const likeIcon = document.getElementById('like-icon-' + postId);
+    if (likeIcon) {
+        likeIcon.style.opacity = '0.5';
+    }
     
     fetch(`/api/likes/`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'X-CSRFToken': '{{ csrf_token }}'
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
         },
         body: JSON.stringify({
             post_id: postId
@@ -241,40 +266,139 @@ function likePost(postId) {
         if (data.success) {
             const count = data.like_count;
             likeCount.textContent = count;
-            likeText.textContent = count === 1 ? 'like' : 'likes';
             
+            // Show/hide count display
             if (count > 0) {
-                likeSection.style.display = 'block';
+                likeCountDisplay.style.display = 'inline';
             } else {
-                likeSection.style.display = 'none';
+                likeCountDisplay.style.display = 'none';
             }
             
-            if (data.action === 'liked') {
-                likeBtn.textContent = 'Unlike';
-                likeBtn.style.background = '#ef4444';
-            } else {
-                likeBtn.textContent = 'Like';
-                likeBtn.style.background = 'var(--primary-blue)';
+            const likeIcon = document.getElementById('like-icon-' + postId);
+            if (likeIcon) {
+                likeIcon.style.opacity = '1';
+                if (data.action === 'liked') {
+                    likeIcon.setAttribute('fill', '#ef4444');
+                    likeBtn.style.color = '#ef4444';
+                } else {
+                    likeIcon.setAttribute('fill', 'none');
+                    likeBtn.style.color = 'var(--dark-brown)';
+                }
             }
             likeBtn.disabled = false;
         } else {
             alert(data.message || 'Failed to like post');
-            likeBtn.textContent = originalText;
+            const likeIcon = document.getElementById('like-icon-' + postId);
+            if (likeIcon) likeIcon.style.opacity = '1';
             likeBtn.disabled = false;
         }
     })
     .catch(error => {
         console.error('Error:', error);
         alert('Failed to like post');
-        likeBtn.textContent = originalText;
+        const likeIcon = document.getElementById('like-icon-' + postId);
+        if (likeIcon) likeIcon.style.opacity = '1';
         likeBtn.disabled = false;
     });
 }
 
-function addComment(event, postId, authorId) {
+// Comments Modal Functions
+let currentPostId = null;
+let currentAuthorId = null;
+
+async function openCommentsModal(postId, authorId) {
+    currentPostId = postId;
+    currentAuthorId = authorId;
+    const modal = document.getElementById('commentsModal');
+    const commentsList = document.getElementById('comments-list-modal');
+    
+    modal.style.display = 'flex';
+    commentsList.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--text-muted);">Loading comments...</div>';
+    
+    // Fetch and display comments
+    await loadComments(postId, authorId);
+}
+
+function closeCommentsModal() {
+    document.getElementById('commentsModal').style.display = 'none';
+    currentPostId = null;
+    currentAuthorId = null;
+}
+
+async function loadComments(postId, authorId) {
+    try {
+        const response = await fetch(`/api/authors/${authorId}/entries/${postId}/comments/`);
+        const data = await response.json();
+        
+        const commentsList = document.getElementById('comments-list-modal');
+        commentsList.innerHTML = '';
+        
+        if (data.src && data.src.length > 0) {
+            data.src.forEach(comment => {
+                const commentEl = createCommentElement(comment, postId, authorId);
+                commentsList.appendChild(commentEl);
+            });
+        } else {
+            commentsList.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--text-muted);"><p>No comments yet. Be the first to comment!</p></div>';
+        }
+    } catch (error) {
+        console.error('Error loading comments:', error);
+        document.getElementById('comments-list-modal').innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--text-muted);"><p>Error loading comments</p></div>';
+    }
+}
+
+function createCommentElement(comment, postId, authorId) {
+    const div = document.createElement('div');
+    div.id = `comment-modal-${comment.id}`;
+    div.style.cssText = 'padding: 1rem; border-bottom: 1px solid var(--pastel-border); display: flex; gap: 0.75rem;';
+    
+    const avatar = comment.author.profileImage || '';
+    const initials = comment.author.displayName ? comment.author.displayName.slice(0, 2).toUpperCase() : '??';
+    
+    div.innerHTML = `
+        <div style="flex-shrink: 0;">
+            ${avatar ? `<img src="${avatar}" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid var(--pastel-border);">` : 
+            `<div style="width: 40px; height: 40px; border-radius: 50%; background: var(--light-brown); display: flex; align-items: center; justify-content: center; font-size: 0.875rem; color: var(--dark-brown); font-weight: 700; border: 2px solid var(--pastel-border);">${initials}</div>`}
+        </div>
+        <div style="flex: 1; min-width: 0;">
+            <div style="margin-bottom: 0.25rem;">
+                <strong style="color: var(--text-primary); font-size: 0.9rem;">${comment.author.displayName || 'Anonymous'}</strong>
+                <span style="color: var(--text-muted); font-size: 0.8rem; margin-left: 0.5rem;">${formatDate(comment.published)}</span>
+            </div>
+            <div style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; word-wrap: break-word;">${escapeHtml(comment.comment)}</div>
+        </div>
+    `;
+    
+    return div;
+}
+
+function formatDate(dateString) {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diff = now - date;
+    const minutes = Math.floor(diff / 60000);
+    const hours = Math.floor(diff / 3600000);
+    const days = Math.floor(diff / 86400000);
+    
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return `${minutes}m ago`;
+    if (hours < 24) return `${hours}h ago`;
+    if (days < 7) return `${days}d ago`;
+    return date.toLocaleDateString();
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+async function addCommentFromModal(event) {
     event.preventDefault();
     
-    const commentInput = document.getElementById('comment-' + postId);
+    if (!currentPostId || !currentAuthorId) return;
+    
+    const commentInput = document.getElementById('comment-input-modal');
     const commentText = commentInput.value.trim();
     
     if (!commentText) {
@@ -283,37 +407,62 @@ function addComment(event, postId, authorId) {
     }
     
     const csrftoken = getCookie('csrftoken');
+    const submitBtn = document.getElementById('comment-submit-btn');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Posting...';
     
-    fetch('/api/comments/create/', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrftoken
-        },
-        body: JSON.stringify({
-            post_id: postId,
-            comment: commentText
-        })
-    })
-    .then(response => {
+    try {
+        const response = await fetch('/api/comments/create/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrftoken
+            },
+            body: JSON.stringify({
+                post_id: currentPostId,
+                comment: commentText
+            })
+        });
+        
         if (!response.ok) {
-            return response.json().then(data => {
-                throw new Error(data.message || 'Failed to add comment');
-            });
+            const data = await response.json();
+            throw new Error(data.message || 'Failed to add comment');
         }
-        return response.json();
-    })
-    .then(data => {
+        
+        const data = await response.json();
         if (data.success) {
             commentInput.value = '';
-            alert('Comment added! Refresh to see it or visit the post detail page.');
+            
+            // Update comment count
+            const countDisplay = document.getElementById('comment-count-display-' + currentPostId);
+            const countEl = document.getElementById('comment-count-' + currentPostId);
+            if (countEl) {
+                const newCount = parseInt(countEl.textContent) + 1;
+                countEl.textContent = newCount;
+                if (countDisplay) {
+                    countDisplay.style.display = 'inline';
+                }
+            }
+            
+            // Reload comments
+            await loadComments(currentPostId, currentAuthorId);
         }
-    })
-    .catch(error => {
+    } catch (error) {
         console.error('Error:', error);
         alert('Failed to add comment: ' + error.message);
-    });
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Post';
+    }
 }
+
+// Close modal when clicking outside
+document.addEventListener('click', function(event) {
+    const modal = document.getElementById('commentsModal');
+    if (event.target === modal) {
+        closeCommentsModal();
+    }
+});
 
 function toggleFollow(authorId) {
     const btn = document.getElementById('followBtn');
@@ -341,17 +490,17 @@ function toggleFollow(authorId) {
     .then(data => {
         if (data.success) {
             if (data.status === 'pending') {
-                btn.textContent = 'Pending';
-                btn.classList.remove('btn-primary');
-                btn.classList.add('btn-secondary');
+                btn.textContent = 'Pending...';
+                btn.style.background = '#c2410c';
+                btn.style.color = 'white';
             } else if (data.status === 'accepted') {
                 btn.textContent = 'Unfollow';
-                btn.classList.remove('btn-primary');
-                btn.classList.add('btn-secondary');
+                btn.style.background = '#92400e';
+                btn.style.color = 'white';
             } else {
                 btn.textContent = 'Follow';
-                btn.classList.remove('btn-secondary');
-                btn.classList.add('btn-primary');
+                btn.style.background = '#4b5563';
+                btn.style.color = 'white';
             }
         } else {
             alert(data.message || 'Failed to update follow status');
@@ -363,4 +512,30 @@ function toggleFollow(authorId) {
     });
 }
 </script>
+
+<!-- Comments Modal -->
+<div id="commentsModal" style="display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); align-items: center; justify-content: center;">
+    <div style="background: var(--pastel-card); border-radius: 12px; width: 90%; max-width: 500px; max-height: 80vh; display: flex; flex-direction: column; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2); border: 2px solid var(--pastel-border);">
+        <!-- Modal Header -->
+        <div style="padding: 1.25rem 1.5rem; border-bottom: 2px solid var(--pastel-border); display: flex; justify-content: space-between; align-items: center; background: var(--pastel-bg);">
+            <h3 style="margin: 0; color: var(--text-primary); font-size: 1.1rem; font-weight: 700; font-family: 'Georgia', serif;">Comments</h3>
+            <button onclick="closeCommentsModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-secondary); padding: 0; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: background-color 0.2s;">&times;</button>
+        </div>
+        
+        <!-- Comments List -->
+        <div id="comments-list-modal" style="flex: 1; overflow-y: auto; padding: 1rem; min-height: 200px; max-height: calc(80vh - 200px);">
+            <!-- Comments will be loaded here -->
+        </div>
+        
+        <!-- Add Comment Form -->
+        <div style="padding: 1rem 1.5rem; border-top: 2px solid var(--pastel-border); background: var(--pastel-bg);">
+            <form onsubmit="addCommentFromModal(event)" style="display: flex; gap: 0.75rem; align-items: center;">
+                {% csrf_token %}
+                <input type="text" id="comment-input-modal" placeholder="Add a comment..." required 
+                       style="flex: 1; padding: 0.75rem 1rem; border: 2px solid var(--pastel-border); border-radius: 8px; font-size: 0.9rem; background: var(--pastel-card); color: var(--text-primary);">
+                <button type="submit" id="comment-submit-btn" class="btn btn-primary" style="padding: 0.75rem 1.5rem; font-size: 0.9rem; white-space: nowrap;">Post</button>
+            </form>
+        </div>
+    </div>
+</div>
 {% endblock %}

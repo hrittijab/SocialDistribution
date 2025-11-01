@@ -14,15 +14,15 @@ The following written with completion assistance from Anysphere, Cursor: Seems l
 {% block title %}{{ post.title }} - Social Distribution{% endblock %}
 
 {% block content %}
-<div style="max-width: 600px; margin: 2rem auto;">
-  <div class="card" style="padding: 0; overflow: hidden; margin-bottom: 2rem;">
+<div class="container">
+  <div class="post-card card">
     <!-- Header Section -->
-    <div style="padding: 1rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color);">
+    <div style="padding: 1.5rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--pastel-border);">
       <div style="display: flex; align-items: center; gap: 0.75rem;">
         {% if post.author.profile_image %}
-          <img src="{{ post.author.profile_image }}" alt="{{ post.author.author_name }}" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover;">
+          <img src="{{ post.author.profile_image }}" alt="{{ post.author.author_name }}" class="profile-image">
         {% else %}
-          <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--light-blue); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--primary-blue);">
+          <div style="width: 48px; height: 48px; border-radius: 50%; background: var(--pastel-blue); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--primary); font-weight: 600;">
             {{ post.author.author_name|slice:":2"|upper }}
           </div>
         {% endif %}
@@ -34,7 +34,7 @@ The following written with completion assistance from Anysphere, Cursor: Seems l
       <div style="display: flex; align-items: center; gap: 0.5rem;">
         <span class="status-tag status-{{ post.visibility|lower }}">{{ post.visibility }}</span>
         {% if user.is_authenticated and user.author and user.author == post.author %}
-          <a href="{% url 'entry-edit' post.author.id post.id %}" style="background: var(--primary-blue); color: white; border: none; padding: 0.4rem 0.8rem; border-radius: 6px; cursor: pointer; font-weight: 500; text-decoration: none; display: inline-block; font-size: 0.9rem;">
+          <a href="{% url 'entry-edit' post.author.id post.id %}" style="background: var(--primary); color: white; border: none; padding: 0.4rem 0.8rem; border-radius: 6px; cursor: pointer; font-weight: 500; text-decoration: none; display: inline-block; font-size: 0.9rem;">
             Edit
           </a>
         {% endif %}
@@ -48,11 +48,11 @@ The following written with completion assistance from Anysphere, Cursor: Seems l
       {% endif %}
 
       {% if post.title %}
-        <h3 style="margin: 0 0 1rem 0; color: var(--text-dark);">{{ post.title }}</h3>
+        <h3 style="margin: 0 0 1rem 0; color: var(--text-primary);">{{ post.title }}</h3>
       {% endif %}
 
       {% if post.content %}
-        <div style="color: var(--text-color); line-height: 1.6; text-align: left;">
+        <div style="color: var(--text-primary); line-height: 1.6; text-align: left;">
           {% if post.content_type == "text/markdown" or post.content_type == "text/html" %}
             {{ post.content|safe }}
           {% else %}
@@ -63,59 +63,65 @@ The following written with completion assistance from Anysphere, Cursor: Seems l
     </div>
 
     <!-- Like / Comment / Share -->
-    <div style="background: #f8f9fa; padding: 1rem; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--border-color);">
-      <button id="like-btn-{{ post.id }}" onclick="likePost('{{ post.id }}')" style="background: var(--primary-blue); color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
-        Like
-      </button>
+    <div style="background: var(--pastel-bg); padding: 1.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--pastel-border);">
+      <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <span id="like-count-display-{{ post.id }}" style="font-weight: 600; color: var(--text-primary); font-size: 0.95rem; {% if post.likes_count == 0 %}display: none;{% endif %}">
+          <span id="like-count-{{ post.id }}">{{ post.likes_count }}</span>
+        </span>
+        <button id="like-btn-{{ post.id }}" onclick="likePost('{{ post.id }}')" class="btn btn-primary like-btn-icon" style="padding: 0.65rem 1.25rem;">
+          <svg id="like-icon-{{ post.id }}" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+          </svg>
+        </button>
+      </div>
 
-      <form onsubmit="addComment(event, '{{ post.id }}', '{{ post.author.id }}')" style="flex: 1; margin: 0 1rem;">
+      <form onsubmit="addComment(event, '{{ post.id }}', '{{ post.author.id }}')" style="flex: 1;">
         {% csrf_token %}
-        <input type="text" name="comment" id="comment-{{ post.id }}" placeholder="Add a comment..." style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem;" required>
+        <input type="text" name="comment" id="comment-{{ post.id }}" placeholder="Add a comment..." required>
       </form>
 
       {% if post.visibility == "FRIENDS" %}
-        <button style="background: var(--neutral-gray); color: var(--white); border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: not-allowed; font-weight: 500;" disabled title="Cannot share friends-only posts">
+        <button class="btn btn-secondary" disabled title="Cannot share friends-only posts">
           Share
         </button>
       {% else %}
-        <button onclick="openShareModal('{{ post.id }}', '{{ post.author.id }}')" style="background: var(--primary-blue); color: var(--white); border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 500;">
+        <button onclick="openShareModal('{{ post.id }}', '{{ post.author.id }}')" class="btn btn-secondary">
           Share
         </button>
       {% endif %}
     </div>
 
-    <div id="like-section-{{ post.id }}" style="padding: 0.5rem 1rem; background: white; border-top: 1px solid var(--border-color); {% if post.likes_count == 0 %}display: none;{% endif %}">
-      <strong style="color: var(--text-dark);"><span id="like-count-{{ post.id }}">{{ post.likes_count }}</span> <span id="like-text-{{ post.id }}">like{{ post.likes_count|pluralize }}</span></strong>
-    </div>
 
     <!-- Comments Section -->
-    <div style="background: white; border-top: 1px solid var(--border-color);">
-      <div style="padding: 1rem;">
-        <h4 style="margin: 0 0 1rem 0; color: var(--text-dark);">Comments <span id="comment-count-display-{{ post.id }}" style="color: var(--text-muted); font-size: 0.9rem; font-weight: normal;">(<span id="comment-count-{{ post.id }}">{{ post.comments_count }}</span>)</span></h4>
+    <div style="border-top: 1px solid var(--pastel-border);">
+      <div style="padding: 1.5rem;">
+        <h4 style="margin: 0 0 1rem 0;">Comments <span id="comment-count-display-{{ post.id }}" class="text-muted">(<span id="comment-count-{{ post.id }}">{{ post.comments_count }}</span>)</span></h4>
         <div id="comments-list-{{ post.id }}">
         {% if comments %}
           {% for comment in comments %}
-            <div id="comment-{{ comment.id }}" style="margin-bottom: 1rem; padding: 0.75rem; background: #f8f9fa; border-radius: 6px;">
-              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                  <strong style="color: var(--text-dark);">{{ comment.author.author_name }}</strong>
-                  <span style="color: var(--text-muted); font-size: 0.8rem;">{{ comment.published|timesince }} ago</span>
-                  <span id="comment-like-info-{{ comment.id }}" style="color: #6b7280; font-size: 0.8rem; {% if comment.likes.count == 0 %}display: none;{% endif %}">• <span id="comment-like-count-{{ comment.id }}">{{ comment.likes.count }}</span> <span id="comment-like-text-{{ comment.id }}">like{{ comment.likes.count|pluralize }}</span></span>
+            <div id="comment-{{ comment.id }}" class="comment-card card" style="margin-bottom: 1rem; border-left: 4px solid var(--primary);">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem;">
+                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                  <strong>{{ comment.author.author_name }}</strong>
+                  <span class="text-muted" style="font-size: 0.85rem;">{{ comment.published|timesince }} ago</span>
+                  <span id="comment-like-info-{{ comment.id }}" class="text-muted" style="font-size: 0.85rem; {% if comment.likes.count == 0 %}display: none;{% endif %}">• <span id="comment-like-count-{{ comment.id }}">{{ comment.likes.count }}</span> <span id="comment-like-text-{{ comment.id }}">like{{ comment.likes.count|pluralize }}</span></span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 0.5rem;">
                   {% if user.is_authenticated %}
-                    <button id="like-comment-btn-{{ comment.id }}" onclick="likeComment('{{ comment.id }}')" style="background: var(--primary-blue); color: white; border: none; padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem; font-weight: 500;">
-                      Like
+                    <button id="like-comment-btn-{{ comment.id }}" onclick="likeComment('{{ comment.id }}')" class="btn btn-primary like-btn-icon" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;">
+                      <svg id="like-comment-icon-{{ comment.id }}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                      </svg>
                     </button>
                   {% endif %}
                   {% if user.is_authenticated and user.author and user.author == comment.author %}
-                    <button onclick="deleteComment('{{ comment.id }}')" style="background: var(--danger-red); color: white; border: none; padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem; font-weight: 500;">
+                    <button onclick="deleteComment('{{ comment.id }}')" class="btn btn-danger" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;">
                       Delete
                     </button>
                   {% endif %}
                 </div>
               </div>
-              <div style="color: var(--text-color);">{{ comment.comment }}</div>
+              <div style="line-height: 1.6;">{{ comment.comment }}</div>
             </div>
           {% endfor %}
         {% else %}
@@ -135,13 +141,16 @@ const currentUserId = '{% if user.is_authenticated and user.author %}{{ user.aut
 
 function likePost(postId) {
   const likeBtn = document.getElementById('like-btn-' + postId);
-  const likeSection = document.getElementById('like-section-' + postId);
+  const likeCountDisplay = document.getElementById('like-count-display-' + postId);
   const likeCount = document.getElementById('like-count-' + postId);
-  const likeText = document.getElementById('like-text-' + postId);
   
-  const originalText = likeBtn.textContent;
+  if (!likeBtn) return;
+  
   likeBtn.disabled = true;
-  likeBtn.textContent = '...';
+  const likeIcon = document.getElementById('like-icon-' + postId);
+  if (likeIcon) {
+    likeIcon.style.opacity = '0.5';
+  }
   
   fetch(`/api/likes/`, {
     method: 'POST',
@@ -156,32 +165,38 @@ function likePost(postId) {
     if (data.success) {
       const count = data.like_count;
       likeCount.textContent = count;
-      likeText.textContent = count === 1 ? 'like' : 'likes';
       
+      // Show/hide count display
       if (count > 0) {
-        likeSection.style.display = 'block';
+        likeCountDisplay.style.display = 'inline';
       } else {
-        likeSection.style.display = 'none';
+        likeCountDisplay.style.display = 'none';
       }
       
-      if (data.action === 'liked') {
-        likeBtn.textContent = 'Unlike';
-        likeBtn.style.background = '#ef4444';
-      } else {
-        likeBtn.textContent = 'Like';
-        likeBtn.style.background = 'var(--primary-blue)';
+      const likeIconEl = document.getElementById('like-icon-' + postId);
+      if (likeIconEl) {
+        likeIconEl.style.opacity = '1';
+        if (data.action === 'liked') {
+          likeIconEl.setAttribute('fill', 'currentColor');
+          likeBtn.style.background = '#ef4444';
+        } else {
+          likeIconEl.setAttribute('fill', 'none');
+          likeBtn.style.background = 'var(--primary)';
+        }
       }
       likeBtn.disabled = false;
     } else {
       alert(data.message || 'Failed to like post');
-      likeBtn.textContent = originalText;
+      const likeIconEl = document.getElementById('like-icon-' + postId);
+      if (likeIconEl) likeIconEl.style.opacity = '1';
       likeBtn.disabled = false;
     }
   })
   .catch(error => {
     console.error('Error:', error);
     alert('Failed to like post');
-    likeBtn.textContent = originalText;
+    const likeIconEl = document.getElementById('like-icon-' + postId);
+    if (likeIconEl) likeIconEl.style.opacity = '1';
     likeBtn.disabled = false;
   });
 }
@@ -285,24 +300,26 @@ function addComment(event, postId, authorId) {
       
       // Only show delete button if current user is the comment author
       const showDeleteButton = currentUserId && data.current_user_id && currentUserId === data.current_user_id;
-      const deleteButtonHTML = showDeleteButton ? `<button onclick="deleteComment('${data.comment.id}')" style="background: var(--danger-red); color: white; border: none; padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem; font-weight: 500;">Delete</button>` : '';
+      const deleteButtonHTML = showDeleteButton ? `<button onclick="deleteComment('${data.comment.id}')" style="background: var(--danger); color: white; border: none; padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem; font-weight: 500;">Delete</button>` : '';
       
       const newCommentHTML = `
-        <div id="comment-${data.comment.id}" style="margin-bottom: 1rem; padding: 0.75rem; background: #f8f9fa; border-radius: 6px;">
+        <div id="comment-${data.comment.id}" class="comment-card" style="margin-bottom: 1rem;">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
             <div style="display: flex; align-items: center; gap: 0.5rem;">
-              <strong style="color: var(--text-dark);">${data.comment.author_name}</strong>
+              <strong style="color: var(--text-primary);">${data.comment.author_name}</strong>
               <span style="color: var(--text-muted); font-size: 0.8rem;">just now</span>
-              <span id="comment-like-info-${data.comment.id}" style="color: #6b7280; font-size: 0.8rem; display: none;">• <span id="comment-like-count-${data.comment.id}">0</span> <span id="comment-like-text-${data.comment.id}">likes</span></span>
+              <span id="comment-like-info-${data.comment.id}" style="color: var(--text-muted); font-size: 0.8rem; display: none;">• <span id="comment-like-count-${data.comment.id}">0</span> <span id="comment-like-text-${data.comment.id}">likes</span></span>
             </div>
             <div style="display: flex; align-items: center; gap: 0.5rem;">
-              <button id="like-comment-btn-${data.comment.id}" onclick="likeComment('${data.comment.id}')" style="background: var(--primary-blue); color: white; border: none; padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem; font-weight: 500;">
-                Like
+              <button id="like-comment-btn-${data.comment.id}" onclick="likeComment('${data.comment.id}')" class="like-btn-icon" style="background: var(--primary); color: white; border: none; padding: 0.4rem 0.6rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem; display: flex; align-items: center; justify-content: center;">
+                <svg id="like-comment-icon-${data.comment.id}" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                </svg>
               </button>
               ${deleteButtonHTML}
             </div>
           </div>
-          <div style="color: var(--text-color);">${data.comment.comment}</div>
+          <div style="color: var(--text-primary);">${data.comment.comment}</div>
         </div>
       `;
       
@@ -331,9 +348,11 @@ function likeComment(commentId) {
   
   if (!likeBtn) return;
   
-  const originalText = likeBtn.textContent;
   likeBtn.disabled = true;
-  likeBtn.textContent = '...';
+  const commentLikeIcon = document.getElementById('like-comment-icon-' + commentId);
+  if (commentLikeIcon) {
+    commentLikeIcon.style.opacity = '0.5';
+  }
   
   const csrftoken = getCookie('csrftoken');
   
@@ -357,19 +376,31 @@ function likeComment(commentId) {
         likeInfo.style.display = 'none';
       }
       
-      likeBtn.textContent = 'Liked';
-      likeBtn.style.background = '#10b981';
-      likeBtn.disabled = true;
+      // Toggle button state based on action
+      const commentLikeIcon = document.getElementById('like-comment-icon-' + commentId);
+      if (commentLikeIcon) {
+        commentLikeIcon.style.opacity = '1';
+        if (data.action === 'liked') {
+          commentLikeIcon.setAttribute('fill', 'currentColor');
+          likeBtn.style.background = '#10b981';
+        } else {
+          commentLikeIcon.setAttribute('fill', 'none');
+          likeBtn.style.background = 'var(--primary)';
+        }
+      }
+      likeBtn.disabled = false;
     } else {
       alert(data.message || 'Failed to like comment');
-      likeBtn.textContent = originalText;
+      const commentLikeIcon = document.getElementById('like-comment-icon-' + commentId);
+      if (commentLikeIcon) commentLikeIcon.style.opacity = '1';
       likeBtn.disabled = false;
     }
   })
   .catch(error => {
     console.error('Error:', error);
     alert('Failed to like comment: ' + error.message);
-    likeBtn.textContent = originalText;
+    const commentLikeIcon = document.getElementById('like-comment-icon-' + commentId);
+    if (commentLikeIcon) commentLikeIcon.style.opacity = '1';
     likeBtn.disabled = false;
   });
 }
