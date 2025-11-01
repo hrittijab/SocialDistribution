@@ -1,21 +1,81 @@
 from django.contrib import admin
+from django.contrib import messages
+from django.utils.html import format_html
 from .models import Author, Post, Entry, Comment, Like, RemoteNode
 
 # Register your models here.
 
 @admin.register(Author)
 class AuthorAdmin(admin.ModelAdmin):
-    list_display = ['author_name', 'id', 'user', 'node_url']
-    search_fields = ['author_name', 'user__username']
-    list_filter = ['node_url']
+    list_display = ['author_name', 'get_username', 'get_email', 'is_approved', 'status_badge', 'node_url', 'created_at']
+    search_fields = ['author_name', 'user__username', 'user__email']
+    list_filter = ['is_approved', 'node_url', 'created_at']
+    actions = ['approve_authors', 'reject_authors']
+    readonly_fields = ['id', 'created_at', 'updated_at']
+    fieldsets = (
+        ('Basic Information', {
+            'fields': ('id', 'author_name', 'user', 'node_url')
+        }),
+        ('Additional Details', {
+            'fields': ('description', 'github', 'profile_image')
+        }),
+        ('Approval Status', {
+            'fields': ('is_approved', 'created_at', 'updated_at'),
+            'description': 'Manage author account approval status. Only approved authors can log in and use the node.'
+        }),
+    )
+    
+    def get_username(self, obj):
+        return obj.user.username if obj.user else "Remote Author"
+    get_username.short_description = 'Username'
+    
+    def get_email(self, obj):
+        return obj.user.email if obj.user else "-"
+    get_email.short_description = 'Email'
+    
+    def status_badge(self, obj):
+        if obj.is_approved:
+            return format_html('<span style="color: green; font-weight: bold;">Approved</span>')
+        else:
+            return format_html('<span style="color: orange; font-weight: bold;">Pending</span>')
+    status_badge.short_description = 'Status'
+    
+    def approve_authors(self, request, queryset):
+        """Batch approve authors"""
+        count = queryset.update(is_approved=True)
+        self.message_user(
+            request,
+            f'Successfully approved {count} author(s).',
+            messages.SUCCESS
+        )
+    approve_authors.short_description = 'Approve selected authors'
+    
+    def reject_authors(self, request, queryset):
+        """Batch reject authors (mark as unapproved)"""
+        count = queryset.update(is_approved=False)
+        self.message_user(
+            request,
+            f'Marked {count} author(s) as unapproved.',
+            messages.SUCCESS
+        )
+    reject_authors.short_description = 'Reject selected authors'
+    
+    def get_queryset(self, request):
+        """Optimize query performance"""
+        qs = super().get_queryset(request)
+        return qs.select_related('user')
 
 
 @admin.register(Post)
 class PostAdmin(admin.ModelAdmin):
-    list_display = ['title', 'author', 'published', 'id']
+    list_display = ['title', 'author', 'visibility', 'published', 'id']
     search_fields = ['title', 'content', 'author__author_name']
-    list_filter = ['published', 'author']
+    list_filter = ['visibility', 'published', 'author']
     date_hierarchy = 'published'
+    
+    def get_queryset(self, request):
+        """Show all posts including deleted ones for admin review"""
+        return super().get_queryset(request)
 
 
 @admin.register(Entry)
@@ -28,21 +88,31 @@ class EntryAdmin(admin.ModelAdmin):
 
 @admin.register(Comment)
 class CommentAdmin(admin.ModelAdmin):
-    list_display = ['author', 'post', 'comment_preview', 'published', 'id']
+    list_display = ['author', 'post', 'comment_preview', 'is_deleted', 'deleted_badge', 'published', 'id']
     search_fields = ['comment', 'author__author_name', 'post__title']
-    list_filter = ['published', 'content_type', 'author']
+    list_filter = ['is_deleted', 'published', 'content_type', 'author']
     date_hierarchy = 'published'
     
     def comment_preview(self, obj):
         return obj.comment[:50] + '...' if len(obj.comment) > 50 else obj.comment
     comment_preview.short_description = 'Comment'
+    
+    def deleted_badge(self, obj):
+        if obj.is_deleted:
+            return format_html('<span style="color: red; font-weight: bold;">DELETED</span>')
+        return format_html('<span style="color: green;">Active</span>')
+    deleted_badge.short_description = 'Status'
+    
+    def get_queryset(self, request):
+        """Show all comments including deleted ones for admin review"""
+        return super().get_queryset(request)
 
 
 @admin.register(Like)
 class LikeAdmin(admin.ModelAdmin):
-    list_display = ['author', 'get_object', 'published', 'id']
+    list_display = ['author', 'get_object', 'is_deleted', 'deleted_badge', 'published', 'id']
     search_fields = ['author__author_name']
-    list_filter = ['published', 'author']
+    list_filter = ['is_deleted', 'published', 'author']
     date_hierarchy = 'published'
     
     def get_object(self, obj):
@@ -52,6 +122,16 @@ class LikeAdmin(admin.ModelAdmin):
             return f"Comment: {obj.comment.comment[:30]}"
         return "Unknown"
     get_object.short_description = 'Liked Object'
+    
+    def deleted_badge(self, obj):
+        if obj.is_deleted:
+            return format_html('<span style="color: red; font-weight: bold;">DELETED</span>')
+        return format_html('<span style="color: green;">Active</span>')
+    deleted_badge.short_description = 'Status'
+    
+    def get_queryset(self, request):
+        """Show all likes including deleted ones for admin review"""
+        return super().get_queryset(request)
 
 
 @admin.register(RemoteNode)
