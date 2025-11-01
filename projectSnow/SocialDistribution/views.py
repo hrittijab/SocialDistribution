@@ -693,11 +693,36 @@ class PostLikesView(generics.ListAPIView):
     def get_queryset(self):
         author = get_object_or_404(Author, pk=self.kwargs['author_id'])
         post = get_object_or_404(Post, pk=self.kwargs['post_id'], author=author)
+        self.post = post
+
         # Check visibility: likes are only sent for public and unlisted entries
         if post.visibility not in [Post.PUBLIC, Post.UNLISTED]:
             return Like.objects.none()
-        
+
         return Like.objects.filter(post=post).order_by('-published')
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        post = getattr(self, 'post', None)
+
+        total_count = queryset.count()
+        likes_page = queryset[:5]
+        serializer = self.get_serializer(likes_page, many=True)
+
+        if post is None:
+            return Response(serializer.data)
+
+        response_data = {
+            "type": "likes",
+            "id": f"{post.get_url()}/likes",
+            "web": f"{post.get_web_url()}",
+            "page_number": 1,
+            "size": 50,
+            "count": total_count,
+            "src": serializer.data,
+        }
+
+        return Response(response_data)
 
 
 class LikeCreateView(generics.CreateAPIView):
@@ -1173,7 +1198,10 @@ def commented_create_api(request, author_id):
     
     if not hasattr(request.user, 'author'):
         return JsonResponse({'error': 'Author profile required'}, status=403)
-    
+
+    if str(request.user.author.id) != str(author_id):
+        return JsonResponse({'error': 'Authenticated author does not match URL author'}, status=403)
+
     if data.get('type') != 'comment':
         return JsonResponse({'error': 'Object type must be comment'}, status=400)
     

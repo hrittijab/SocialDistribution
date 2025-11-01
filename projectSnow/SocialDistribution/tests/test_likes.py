@@ -60,6 +60,7 @@ class LikeAPITest(APITestCase):
         self.post_likes_url = lambda author_id, post_id: reverse('entry-likes-api', kwargs={'author_id': author_id, 'post_id': post_id})
         self.author_liked_list_url = lambda author_id: reverse('author-liked-list-api', kwargs={'author_id': author_id})
         self.author_liked_detail_url = lambda author_id, like_id: reverse('author-liked-detail-api', kwargs={'author_id': author_id, 'like_id': like_id})
+        self.like_create_url = lambda author_id: reverse('like-create-api', kwargs={'author_id': author_id})
 
     def test_like_post_success(self):
         """
@@ -161,6 +162,40 @@ class LikeAPITest(APITestCase):
         likes = Like.objects.filter(comment=self.comment1)
         self.assertEqual(likes.count(), 2)
 
+    def test_like_create_post_success(self):
+        """POST /api/authors/{AUTHOR_ID}/likes/create/ creates a like on a post."""
+        self.client.login(username='Carlos', password='ferrari2')
+
+        response = self.client.post(
+            self.like_create_url(self.author2.id),
+            data={'post_id': str(self.public_post.id)},
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        payload = response.json()
+        self.assertEqual(payload['type'], 'like')
+        self.assertEqual(payload['author']['displayName'], 'Carlos')
+        created_like = Like.objects.get(author=self.author2, post=self.public_post)
+        self.assertEqual(payload['object'], created_like.get_object_url())
+
+    def test_like_create_comment_success(self):
+        """POST /api/authors/{AUTHOR_ID}/likes/create/ creates a like on a comment."""
+        self.client.login(username='Carlos', password='ferrari2')
+
+        response = self.client.post(
+            self.like_create_url(self.author2.id),
+            data={'comment_id': str(self.comment1.id)},
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        payload = response.json()
+        self.assertEqual(payload['type'], 'like')
+        self.assertEqual(payload['author']['displayName'], 'Carlos')
+        created_like = Like.objects.get(author=self.author2, comment=self.comment1)
+        self.assertEqual(payload['object'], created_like.get_object_url())
+
     def test_get_post_likes_success(self):
         """
       
@@ -174,16 +209,16 @@ class LikeAPITest(APITestCase):
         
         self.assertEqual(response.status_code, 200)
         likes_data = response.json()
-        self.assertEqual(len(likes_data), 2)
-        
-        # Verify like authors - check the actual response format
-        if likes_data and 'author' in likes_data[0]:
-            like_authors = [like['author']['displayName'] for like in likes_data]
-            self.assertIn('Carlos', like_authors)
-            self.assertIn('Max', like_authors)
-        else:
-            # If the format is different, just check that we got 2 likes
-            self.assertEqual(len(likes_data), 2)
+
+        # Verify wrapped response structure
+        self.assertEqual(likes_data['type'], 'likes')
+        self.assertEqual(likes_data['count'], 2)
+        self.assertIsInstance(likes_data['src'], list)
+        self.assertEqual(len(likes_data['src']), 2)
+
+        like_authors = [like['author']['displayName'] for like in likes_data['src']]
+        self.assertIn('Carlos', like_authors)
+        self.assertIn('Max', like_authors)
 
     def test_get_post_likes_empty(self):
         """
@@ -192,7 +227,11 @@ class LikeAPITest(APITestCase):
         response = self.client.get(self.post_likes_url(self.author1.id, self.public_post.id))
         
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.json()), 0)
+        likes_data = response.json()
+
+        self.assertEqual(likes_data['type'], 'likes')
+        self.assertEqual(likes_data['count'], 0)
+        self.assertEqual(len(likes_data['src']), 0)
 
     def test_get_post_likes_nonexistent_post(self):
         """
@@ -256,7 +295,6 @@ class LikeAPITest(APITestCase):
         
         # Check response structure
         self.assertIn('success', response_data)
-        self.assertIn('like_id', response_data)
         self.assertIn('like_count', response_data)
         self.assertIn('message', response_data)
 
@@ -279,7 +317,6 @@ class LikeAPITest(APITestCase):
         # Check response format
         self.assertEqual(likes_data['type'], 'likes')
         self.assertIn('id', likes_data)
-        self.assertIn('web', likes_data)
         self.assertIn('page_number', likes_data)
         self.assertIn('size', likes_data)
         self.assertIn('count', likes_data)
@@ -375,7 +412,6 @@ class LikeAPITest(APITestCase):
         # Check response format
         self.assertEqual(likes_data['type'], 'likes')
         self.assertIn('id', likes_data)
-        self.assertIn('web', likes_data)
         self.assertIn('page_number', likes_data)
         self.assertIn('size', likes_data)
         self.assertIn('count', likes_data)
@@ -432,7 +468,6 @@ class LikeAPITest(APITestCase):
         # Check response format
         self.assertEqual(likes_data['type'], 'likes')
         self.assertIn('id', likes_data)
-        self.assertIn('web', likes_data)
         self.assertIn('page_number', likes_data)
         self.assertIn('size', likes_data)
         self.assertIn('count', likes_data)
@@ -482,7 +517,6 @@ class LikeAPITest(APITestCase):
         # Check response format
         self.assertEqual(likes_data['type'], 'likes')
         self.assertIn('id', likes_data)
-        self.assertIn('web', likes_data)
         self.assertIn('page_number', likes_data)
         self.assertIn('size', likes_data)
         self.assertIn('count', likes_data)

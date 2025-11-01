@@ -1,5 +1,3 @@
-
-
 # Comments and Likes API Documentation
 
 ## Overview
@@ -14,18 +12,28 @@ The Comments and Likes APIs allow users to interact with entries through comment
    - [DELETE /api/comments/{COMMENT_ID}/delete/](#delete-apicommentscomment_iddelete)
    - [POST /api/comments/{COMMENT_ID}/like/](#post-apicommentscomment_idlike)
    - [GET /api/authors/{AUTHOR_ID}/entries/{ENTRY_ID}/comments/](#get-apiauthorsauthor_identriesentry_idcomments)
+   - [GET /api/entries/{ENTRY_FQID}/comments/](#get-apientriesentry_fqidcomments)
+   - [GET /api/authors/{AUTHOR_ID}/entries/{ENTRY_ID}/comment/{COMMENT_FQID}/](#get-apiauthorsauthor_identriesentry_idcommentcomment_fqid)
 
 2. [Commented API](#commented-api)
    - [GET /api/authors/{AUTHOR_ID}/commented/](#get-apiauthorsauthor_idcommented)
    - [GET /api/authors/{AUTHOR_ID}/commented/{COMMENT_ID}/](#get-apiauthorsauthor_idcommentedcomment_id)
+   - [POST /api/authors/{AUTHOR_ID}/commented/create/](#post-apiauthorsauthor_idcommentedcreate)
+   - [GET /api/authors/{AUTHOR_FQID}/commented/](#get-apiauthorsauthor_fqidcommented)
+   - [GET /api/commented/{COMMENT_FQID}/](#get-apicommentedcomment_fqid)
 
 3. [Likes API](#likes-api)
    - [POST /api/likes/](#post-apilikes)
    - [GET /api/authors/{AUTHOR_ID}/entries/{ENTRY_ID}/likes/](#get-apiauthorsauthor_identriesentry_idlikes)
+   - [GET /api/entries/{ENTRY_FQID}/likes/](#get-apientriesentry_fqidlikes)
+   - [GET /api/authors/{AUTHOR_ID}/entries/{ENTRY_ID}/comments/{COMMENT_FQID}/likes/](#get-apiauthorsauthor_identriesentry_idcommentscomment_fqidlikes)
+   - [POST /api/authors/{AUTHOR_ID}/likes/create/](#post-apiauthorsauthor_idlikescreate)
 
 4. [Liked API](#liked-api)
    - [GET /api/authors/{AUTHOR_ID}/liked/](#get-apiauthorsauthor_idliked)
    - [GET /api/authors/{AUTHOR_ID}/liked/{LIKE_ID}/](#get-apiauthorsauthor_idlikedlike_id)
+   - [GET /api/authors/{AUTHOR_FQID}/liked/](#get-apiauthorsauthor_fqidliked)
+   - [GET /api/liked/{LIKE_FQID}/](#get-apilikedlike_fqid)
 
 ---
 
@@ -470,15 +478,14 @@ fetch(`/api/authors/${authorId}/entries/${entryId}/comments/`)
 ### 3. Why the API endpoint should or should not be used
 
 **Should use because:**
-- **Complete List**: Returns all comments on the entry
-- **Sorted**: Ordered newest first 
-- **Like Counts**: Shows likes_count for each comment
-- **No Pagination**: All comments returned in one call
+- **Spec-compliant envelope**: Returns a `comments` object with `id`, `count`, and `src` metadata.
+- **Sorted newest-first**: Ensures the most recent feedback surfaces first.
+- **Embedded like summary**: Each comment includes a nested `likes` object with counts and recent activity.
 
 **Should NOT use because:**
-- **Performance**: Large comment threads may be slow
-- **No Filtering**: Cannot filter by author or date range
-- **Memory**: Large response for entries with many comments
+- **Limited batch**: Only the first ~5 comments are returned per request.
+- **No filtering**: Cannot filter by author or date range.
+- **Large threads**: Additional requests are needed to fetch older comments.
 
 ### 4. Examples
 
@@ -491,42 +498,70 @@ curl -X GET "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999
 
 **Response (200 OK):**
 ```json
-[
-  {
-    "type": "comment",
-    "id": "99999999-9999-9999-9999-999999999999",
-    "author": {
-      "type": "author",
-      "id": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999",
-      "host": "http://127.0.0.1:8000",
-      "displayName": "Max",
-      "github": "http://github.com/max",
-      "profileImage": "",
-      "web": "http://127.0.0.1:8000/authors/Max"
+{
+  "type": "comments",
+  "id": "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999/entries/99999999-9999-9999-9999-999999999999/comments",
+  "web": "http://localhost:8000/authors/99999999-9999-9999-9999-999999999999/entries/99999999-9999-9999-9999-999999999999",
+  "page_number": 1,
+  "size": 2,
+  "count": 2,
+  "src": [
+    {
+      "type": "comment",
+      "author": {
+        "type": "author",
+        "id": "http://127.0.0.1:8000/api/authors/456def-e89b-12d3-a456-426614174000",
+        "host": "http://127.0.0.1:8000",
+        "displayName": "Carlos",
+        "github": "http://github.com/carlos",
+        "profileImage": "",
+        "web": "http://127.0.0.1:8000/authors/Carlos"
+      },
+      "comment": "Second comment",
+      "contentType": "text/plain",
+      "published": "2025-10-19T20:35:00+00:00",
+      "id": "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999/commented/comment-id-2",
+      "entry": "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999/entries/99999999-9999-9999-9999-999999999999",
+      "web": "http://localhost:8000/authors/99999999-9999-9999-9999-999999999999/entries/99999999-9999-9999-9999-999999999999",
+      "likes": {
+        "type": "likes",
+        "id": "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999/commented/comment-id-2/likes",
+        "web": "http://localhost:8000/authors/99999999-9999-9999-9999-999999999999/comments/comment-id-2/likes",
+        "page_number": 1,
+        "size": 50,
+        "count": 3,
+        "src": []
+      }
     },
-    "comment": "Second comment",
-    "contentType": "text/plain",
-    "published": "2025-10-19T20:35:00+00:00",
-    "likes_count": 3
-  },
-  {
-    "type": "comment",
-    "id": "99999999-9999-9999-9999-999999999999",
-    "author": {
-      "type": "author",
-      "id": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999",
-      "host": "http://127.0.0.1:8000",
-      "displayName": "Carlos",
-      "github": "http://github.com/carlos",
-      "profileImage": "",
-      "web": "http://127.0.0.1:8000/authors/Carlos"
-    },
-    "comment": "First comment",
-    "contentType": "text/plain",
-    "published": "2025-10-19T20:30:00+00:00",
-    "likes_count": 5
-  }
-]
+    {
+      "type": "comment",
+      "author": {
+        "type": "author",
+        "id": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999",
+        "host": "http://127.0.0.1:8000",
+        "displayName": "Carlos",
+        "github": "http://github.com/carlos",
+        "profileImage": "",
+        "web": "http://127.0.0.1:8000/authors/Carlos"
+      },
+      "comment": "First comment",
+      "contentType": "text/plain",
+      "published": "2025-10-19T20:30:00+00:00",
+      "id": "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999/commented/comment-id-1",
+      "entry": "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999/entries/99999999-9999-9999-9999-999999999999",
+      "web": "http://localhost:8000/authors/99999999-9999-9999-9999-999999999999/entries/99999999-9999-9999-9999-999999999999",
+      "likes": {
+        "type": "likes",
+        "id": "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999/commented/comment-id-1/likes",
+        "web": "http://localhost:8000/authors/99999999-9999-9999-9999-999999999999/comments/comment-id-1/likes",
+        "page_number": 1,
+        "size": 50,
+        "count": 0,
+        "src": []
+      }
+    }
+  ]
+}
 ```
 
 **Example 2: Get Comments - Empty List**
@@ -538,43 +573,135 @@ curl -X GET "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999
 
 **Response (200 OK):**
 ```json
-[]
-
+{
+  "type": "comments",
+  "id": "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999/entries/new-entry-id/comments",
+  "web": "http://localhost:8000/authors/99999999-9999-9999-9999-999999999999/entries/new-entry-id",
+  "page_number": 1,
+  "size": 0,
+  "count": 0,
+  "src": []
+}
+```
 
 ### 5. JSON Field Documentation
 
 #### Request Fields
 No request body.
 
-#### Response Fields (Array of Comment Objects)
+#### Response Fields (Comments Object)
+- **`type`** (string) — Always `"comments"`.
+- **`id`** (string) — API URL for this comments collection.
+- **`web`** (string) — HTML page displaying the entry and its comments.
+- **`page_number`** (integer) — Current page number (always `1` for the first batch).
+- **`size`** (integer) — Number of comments returned in `src`.
+- **`count`** (integer) — Total comments available for the entry.
+- **`src`** (array) — Newest-first list of comment objects.
 
-- **`type`** (string)
-  - Example: `"comment"`
-  - Purpose: Object type identifier.
+Each comment object in `src` includes:
+- **`type`**, **`comment`**, **`contentType`**, **`published`**, **`id`**, **`entry`**, **`web`** — Comment metadata.
+- **`author`** — Full author object for the commenter.
+- **`likes`** — Nested likes summary with `type`, `id`, `web`, `page_number`, `size`, `count`, and a short `src` array of recent likes.
+---
 
-- **`id`** (UUID string)
-  - Example: `"99999999-9999-9999-9999-999999999999"`
-  - Purpose: Unique identifier for the comment.
+## GET /api/entries/{ENTRY_FQID}/comments/
 
-- **`author`** (object)
-  - Example: See author object below
-  - Purpose: Full author information who created the comment.
+### Endpoint Information
+- **URL**: `/api/entries/<path:entry_fqid>/comments/`
+- **Method**: `GET`
+- **Authentication**: Optional (entry visibility rules still apply)
 
-- **`comment`** (string)
-  - Example: `"Great post!"`
-  - Purpose: The comment content text.
+### When to use
+- Fetch comments for an entry referenced by a fully-qualified URL.
+- Returns the same `comments` envelope described above.
+- Friends-only entries still require the requester to be the post author, a mutual friend, or the comment author.
 
-- **`contentType`** (string)
-  - Example: `"text/plain"`
-  - Purpose: Content MIME type (text/plain or text/markdown).
+**Request:**
+```bash
+curl -X GET "http://localhost:8000/api/entries/http%3A%2F%2Fnodebbbb%2Fapi%2Fauthors%2F222%2Fentries%2F249/comments/"
+```
 
-- **`published`** (ISO 8601 string)
-  - Example: `"2025-10-19T20:30:00+00:00"`
-  - Purpose: When the comment was created.
+**Response (200 OK):**
+```json
+{
+  "type": "comments",
+  "id": "http://localhost:8000/api/entries/http://nodebbbb/api/authors/222/entries/249/comments",
+  "web": "http://nodebbbb/authors/222/entries/249",
+  "page_number": 1,
+  "size": 1,
+  "count": 1,
+  "src": [
+    {
+      "type": "comment",
+      "author": {
+        "type": "author",
+        "id": "http://nodeaaaa/api/authors/111",
+        "host": "http://nodeaaaa/api/",
+        "displayName": "Greg Johnson",
+        "github": "http://github.com/gjohnson",
+        "profileImage": "https://i.imgur.com/k7XVwpB.jpeg",
+        "web": "http://nodeaaaa/authors/greg"
+      },
+      "comment": "Sick Olde English",
+      "contentType": "text/markdown",
+      "published": "2015-03-09T13:07:04+00:00",
+      "id": "http://localhost:8000/api/authors/111/commented/130",
+      "entry": "http://nodebbbb/api/authors/222/entries/249",
+      "web": "http://nodebbbb/authors/222/entries/249",
+      "likes": {
+        "type": "likes",
+        "id": "http://localhost:8000/api/authors/111/commented/130/likes",
+        "web": "http://nodebbbb/authors/222/entries/249/likes",
+        "page_number": 1,
+        "size": 50,
+        "count": 0,
+        "src": []
+      }
+    }
+  ]
+}
+```
 
-- **`likes_count`** (integer)
-  - Example: `5`
-  - Purpose: Number of likes this comment has received.
+---
+
+## GET /api/authors/{AUTHOR_ID}/entries/{ENTRY_ID}/comment/{COMMENT_FQID}/
+
+### Endpoint Information
+- **URL**: `/api/authors/<uuid:author_id>/entries/<uuid:post_id>/comment/<path:comment_fqid>/`
+- **Method**: `GET`
+- **Authentication**: Optional (visibility enforced by the post/comment)
+
+### When to use
+- Resolve a fully-qualified comment URL to the canonical comment representation on this node.
+- Typically used when processing inbox payloads that reference remote comments.
+
+**Request:**
+```bash
+curl -X GET "http://localhost:8000/api/authors/22222222-2222-2222-2222-222222222222/entries/24924924-2492-2492-2492-249249249249/comment/http%3A%2F%2Fnodeaaaa%2Fapi%2Fauthors%2F111%2Fcommented%2F130/"
+```
+
+**Response (200 OK):**
+```json
+{
+  "type": "comment",
+  "author": {
+    "type": "author",
+    "id": "http://nodeaaaa/api/authors/111",
+    "host": "http://nodeaaaa/api/",
+    "displayName": "Greg Johnson",
+    "github": "http://github.com/gjohnson",
+    "profileImage": "https://i.imgur.com/k7XVwpB.jpeg",
+    "web": "http://nodeaaaa/authors/greg"
+  },
+  "comment": "Sick Olde English",
+  "contentType": "text/markdown",
+  "published": "2015-03-09T13:07:04+00:00",
+  "id": "http://localhost:8000/api/authors/111/commented/130",
+  "entry": "http://nodebbbb/api/authors/222/entries/249",
+  "web": "http://nodebbbb/authors/222/entries/249"
+}
+```
+
 ---
 
 # Commented API
@@ -795,15 +922,15 @@ curl -X GET "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999
   "type": "comment",
   "author": {
     "type": "author",
-    "id": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999",
+    "id": "http://127.0.0.1:8000/api/authors/456def-e89b-12d3-a456-426614174000",
     "host": "http://127.0.0.1:8000",
     "displayName": "Carlos",
     "github": "http://github.com/carlos",
     "profileImage": "",
     "web": "http://127.0.0.1:8000/authors/Carlos"
   },
-  "comment": "Test comment",
-  "contentType": "text/plain",
+  "comment": "Sick Olde English",
+  "contentType": "text/markdown",
   "published": "2025-10-19T20:30:00+00:00",
   "id": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999/commented/7f8e9d0c...",
   "entry": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999/posts/10d46b90...",
@@ -826,9 +953,150 @@ curl -X GET "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999
 }
 ```
 
+**Example 3: Non-existent Like**
+
+**Request:**
+```bash
+curl -X GET "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999/liked/00000000-0000-0000-0000-000000000000/"
+```
+
+**Response (404 Not Found):**
+```json
+{
+  "error": "No Like matches the given query."
+}
+```
+
 ### 5. JSON Field Documentation
 
-Same as the array response from `/commented/` endpoint, but returns a single object instead of an array.
+Same as individual like object from `/liked/` list endpoint, but returns a single object instead of an array.
+
+
+---
+
+## POST /api/authors/{AUTHOR_ID}/commented/create/
+
+### Endpoint Information
+- **URL**: `/api/authors/<uuid:author_id>/commented/create/`
+- **Method**: `POST`
+- **Content-Type**: `application/json`
+- **Authentication**: Required (session author must match `{AUTHOR_ID}`)
+
+### Summary
+- Create a comment using the commented collection endpoint.
+- The authenticated author's UUID must match the path parameter.
+- Automatically links the new comment to the entry supplied in the `entry` field.
+
+**Request:**
+```bash
+curl -X POST "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999/commented/create/" \
+  -H "Content-Type: application/json" \
+  -H "Cookie: sessionid=your_session_id" \
+  -d '{
+        "type": "comment",
+        "comment": "Great post!",
+        "contentType": "text/plain",
+        "entry": "http://localhost:8000/api/authors/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/entries/bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+      }'
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "comment_id": "4f590cb1-5d2c-4d91-8d65-0c5dc923d0fd",
+  "message": "Comment created successfully"
+}
+```
+
+**Response (403 Forbidden) — author mismatch:**
+```json
+{
+  "error": "Authenticated author does not match URL author"
+}
+```
+
+---
+
+## GET /api/authors/{AUTHOR_FQID}/commented/
+
+### Endpoint Information
+- **URL**: `/api/authors/<path:author_fqid>/commented/`
+- **Method**: `GET`
+- **Authentication**: Optional (remote callers receive public/unlisted comments)
+
+### Summary
+- Retrieve comments written by an author referenced via fully-qualified ID.
+- Local callers receive all comments; remote callers are filtered to public or unlisted posts unless the viewer is a friend.
+
+**Request:**
+```bash
+curl -X GET "http://localhost:8000/api/authors/http%3A%2F%2Fnodeaaaa%2Fapi%2Fauthors%2F111/commented/"
+```
+
+**Response (200 OK):**
+```json
+[
+  {
+    "type": "comment",
+    "author": {
+      "type": "author",
+      "id": "http://nodeaaaa/api/authors/111",
+      "host": "http://nodeaaaa/api/",
+      "displayName": "Greg Johnson",
+      "github": "http://github.com/gjohnson",
+      "profileImage": "https://i.imgur.com/k7XVwpB.jpeg",
+      "web": "http://nodeaaaa/authors/greg"
+    },
+    "comment": "Sick Olde English",
+    "contentType": "text/markdown",
+    "published": "2015-03-09T13:07:04+00:00",
+    "id": "http://localhost:8000/api/authors/111/commented/130",
+    "entry": "http://nodebbbb/api/authors/222/entries/249",
+    "web": "http://nodebbbb/authors/222/entries/249"
+  }
+]
+```
+
+---
+
+## GET /api/commented/{COMMENT_FQID}/
+
+### Endpoint Information
+- **URL**: `/api/commented/<path:comment_fqid>/`
+- **Method**: `GET`
+- **Authentication**: Optional (entry visibility is still enforced)
+
+### Summary
+- Retrieve a single comment by its fully-qualified ID.
+- Used by remote nodes that only know the comment URL.
+
+**Request:**
+```bash
+curl -X GET "http://localhost:8000/api/commented/http%3A%2F%2Fnodeaaaa%2Fapi%2Fauthors%2F111%2Fcommented%2F130/"
+```
+
+**Response (200 OK):**
+```json
+{
+  "type": "comment",
+  "author": {
+    "type": "author",
+    "id": "http://nodeaaaa/api/authors/111",
+    "host": "http://nodeaaaa/api/",
+    "displayName": "Greg Johnson",
+    "github": "http://github.com/gjohnson",
+    "profileImage": "https://i.imgur.com/k7XVwpB.jpeg",
+    "web": "http://nodeaaaa/authors/greg"
+  },
+  "comment": "Sick Olde English",
+  "contentType": "text/markdown",
+  "published": "2015-03-09T13:07:04+00:00",
+  "id": "http://localhost:8000/api/authors/111/commented/130",
+  "entry": "http://nodebbbb/api/authors/222/entries/249",
+  "web": "http://nodebbbb/authors/222/entries/249"
+}
+```
 
 ---
 
@@ -1000,12 +1268,12 @@ curl -X POST "http://localhost:8000/api/likes/" \
 
 ### 1. When the API endpoint should be used
 
-- Getting all likes on a specific entry
-- Showing like count with details
+- Getting the newest likes on a specific entry with full author details.
+- Sharing a spec-compliant likes payload with other nodes.
 
 **Do not use this endpoint when:**
-- You just need the count 
-- You need likes by a specific author (use /liked/ endpoint)
+- You only need the total count (it is available on the entry object).
+- You need likes by a specific author (use the `/liked/` endpoints).
 
 ### 2. How the API endpoint should be used
 
@@ -1019,7 +1287,8 @@ curl -X GET "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999
 fetch(`/api/authors/${authorId}/entries/${entryId}/likes/`)
   .then(response => response.json())
   .then(likes => {
-    likes.forEach(like => {
+    console.log(`Total likes: ${likes.count}`);
+    likes.src.forEach(like => {
       console.log(`${like.author.displayName} liked this`);
     });
   });
@@ -1028,13 +1297,13 @@ fetch(`/api/authors/${authorId}/entries/${entryId}/likes/`)
 ### 3. Why the API endpoint should or should not be used
 
 **Should use because:**
-- **Complete List**: All likes on the entry
-- **Timestamps**: When each like was created
-- **FQIDs**: Proper IDs for federation
+- **Spec-compliant envelope**: Returns a `likes` object with `id`, `count`, and `src` metadata.
+- **Federation friendly**: Includes fully qualified IDs for each like and its target object.
+- **Sorted newest-first**: Surfaces the most recent likes first.
 
 **Should NOT use because:**
-- **No Pagination**: All likes returned at once
-- **Redundant**: Entry object already includes like count
+- **Limited batch**: Only the first ~5 likes are returned per request.
+- **Redundant for counts**: The entry already exposes cumulative like counts.
 
 ### 4. Examples
 
@@ -1047,38 +1316,46 @@ curl -X GET "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999
 
 **Response (200 OK):**
 ```json
-[
-  {
-    "type": "like",
-    "author": {
-      "type": "author",
-      "id": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999",
-      "host": "http://127.0.0.1:8000",
-      "displayName": "Max",
-      "github": "",
-      "profileImage": "",
-      "web": "http://127.0.0.1:8000/authors/Max"
+{
+  "type": "likes",
+  "id": "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999/entries/99999999-9999-9999-9999-999999999999/likes",
+  "web": "http://localhost:8000/authors/99999999-9999-9999-9999-999999999999/entries/99999999-9999-9999-9999-999999999999",
+  "page_number": 1,
+  "size": 50,
+  "count": 2,
+  "src": [
+    {
+      "type": "like",
+      "author": {
+        "type": "author",
+        "id": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999",
+        "host": "http://127.0.0.1:8000",
+        "displayName": "Max",
+        "github": "",
+        "profileImage": "",
+        "web": "http://127.0.0.1:8000/authors/Max"
+      },
+      "published": "2025-10-19T20:45:00+00:00",
+      "id": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999/liked/like-id-2",
+      "object": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999/posts/10d46b90"
     },
-    "published": "2025-10-19T20:45:00+00:00",
-    "id": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999/liked/like-id-2...",
-    "object": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999/posts/10d46b90..."
-  },
-  {
-    "type": "like",
-    "author": {
-      "type": "author",
-      "id": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999",
-      "host": "http://127.0.0.1:8000",
-      "displayName": "Carlos",
-      "github": "http://github.com/carlos",
-      "profileImage": "",
-      "web": "http://127.0.0.1:8000/authors/Carlos"
-    },
-    "published": "2025-10-19T20:30:00+00:00",
-    "id": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999/liked/like-id-1...",
-    "object": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999/posts/10d46b90..."
-  }
-]
+    {
+      "type": "like",
+      "author": {
+        "type": "author",
+        "id": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999",
+        "host": "http://127.0.0.1:8000",
+        "displayName": "Carlos",
+        "github": "http://github.com/carlos",
+        "profileImage": "",
+        "web": "http://127.0.0.1:8000/authors/Carlos"
+      },
+      "published": "2025-10-19T20:30:00+00:00",
+      "id": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999/liked/like-id-1",
+      "object": "http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999/posts/10d46b90"
+    }
+  ]
+}
 ```
 
 **Example 2: Get Likes - No Likes**
@@ -1090,7 +1367,15 @@ curl -X GET "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999
 
 **Response (200 OK):**
 ```json
-[]
+{
+  "type": "likes",
+  "id": "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999/entries/new-entry-id/likes",
+  "web": "http://localhost:8000/authors/99999999-9999-9999-9999-999999999999/entries/new-entry-id",
+  "page_number": 1,
+  "size": 0,
+  "count": 0,
+  "src": []
+}
 ```
 
 **Example 3: Get Likes - Non-existent Entry**
@@ -1112,31 +1397,23 @@ curl -X GET "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999
 #### Request Fields
 No request body or query parameters.
 
-#### Response Fields (Array of Like Objects)
+#### Response Fields (Likes Object)
+- **`type`** (string) — Always `"likes"`.
+- **`id`** (string) — API URL for this likes collection.
+- **`web`** (string) — HTML page displaying the entry.
+- **`page_number`** (integer) — Current page number (always `1` for the first batch).
+- **`size`** (integer) — Maximum number of likes returned in `src` (default `50`).
+- **`count`** (integer) — Total likes recorded for the entry.
+- **`src`** (array) — Newest-first list of like objects.
 
-- **`type`** (string)
-  - Example: `"like"`
-  - Purpose: Always "like" to identify object type.
-
-- **`author`** (object)
-  - Example: See author object below
-  - Purpose: Complete author information who created the like.
-
-- **`published`** (ISO 8601 string)
-  - Example: `"2025-10-19T20:45:00+00:00"`
-  - Purpose: Timestamp when the like was created.
-
-- **`id`** (URL string FQID)
-  - Example: `"http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999/liked/99999999-9999-9999-9999-999999999999."`
-  - Purpose: Fully qualified ID for the like object.
-
-- **`object`** (URL string FQID)
-  - Example: `"http://127.0.0.1:8000/api/authors/99999999-9999-9999-9999-999999999999/posts/99999999-9999-9999-9999-999999999999"`
-  - Purpose: FQID of the entry that was liked. Identifies what was liked.
+Each like object in `src` includes:
+- **`type`**, **`published`**, **`id`**, **`object`** — Like metadata.
+- **`author`** — Full author object for the user who liked the entry.
 
 ### 6. Additional Notes
 
-**Ordering:** Newest first (DESC by published)
+- **Ordering:** Likes are returned newest (first) to oldest (last).
+- **Batch Size:** Only the first ~5 likes are returned to minimise payload size.
 
 ---
 
@@ -1528,6 +1805,235 @@ The following written with completion assistance from Anysphere, Cursor: The fol
 The following written with completion assistance from Anysphere, Cursor: view all comments doesnt work after the latest pull
 The following written with completion assistance from Anysphere, Cursor: post like seem to work but the comment like doesnt. 
 The following written with completion assistance from Anysphere, Cursor: check that the front end is talking to the apis and remove/edit duplications
+
+---
+
+## GET /api/entries/{ENTRY_FQID}/likes/
+
+### Endpoint Information
+- **URL**: `/api/entries/<path:entry_fqid>/likes/`
+- **Method**: `GET`
+- **Authentication**: Optional (entry visibility rules still apply)
+
+### Summary
+- Retrieve likes for an entry referenced by a fully-qualified ID.
+- Returns the same `likes` object as the local entry likes endpoint.
+
+**Request:**
+```bash
+curl -X GET "http://localhost:8000/api/entries/http%3A%2F%2Fnodebbbb%2Fapi%2Fauthors%2F222%2Fentries%2F249/likes/"
+```
+
+**Response (200 OK):**
+```json
+{
+  "type": "likes",
+  "id": "http://localhost:8000/api/entries/http://nodebbbb/api/authors/222/entries/249/likes",
+  "web": "http://nodebbbb/authors/222/entries/249",
+  "page_number": 1,
+  "size": 50,
+  "count": 1,
+  "src": [
+    {
+      "type": "like",
+      "author": {
+        "type": "author",
+        "id": "http://nodeaaaa/api/authors/111",
+        "host": "http://nodeaaaa/api/",
+        "displayName": "Greg Johnson",
+        "github": "http://github.com/gjohnson",
+        "profileImage": "https://i.imgur.com/k7XVwpB.jpeg",
+        "web": "http://nodeaaaa/authors/greg"
+      },
+      "published": "2015-03-09T13:07:04+00:00",
+      "id": "http://localhost:8000/api/authors/111/liked/166",
+      "object": "http://nodebbbb/api/authors/222/entries/249"
+    }
+  ]
+}
+```
+
+---
+
+## GET /api/authors/{AUTHOR_ID}/entries/{ENTRY_ID}/comments/{COMMENT_FQID}/likes/
+
+### Endpoint Information
+- **URL**: `/api/authors/<uuid:author_id>/entries/<uuid:post_id>/comments/<path:comment_fqid>/likes/`
+- **Method**: `GET`
+- **Authentication**: Optional (comment visibility enforced)
+
+### Summary
+- Retrieve likes on a specific comment identified by its fully-qualified ID.
+- Returns a `likes` object summarising the newest likes on that comment.
+
+**Request:**
+```bash
+curl -X GET "http://localhost:8000/api/authors/22222222-2222-2222-2222-222222222222/entries/24924924-2492-2492-2492-249249249249/comments/http%3A%2F%2Fnodeaaaa%2Fapi%2Fauthors%2F111%2Fcommented%2F130/likes/"
+```
+
+**Response (200 OK):**
+```json
+{
+  "type": "likes",
+  "id": "http://localhost:8000/api/authors/111/commented/130/likes",
+  "web": "http://nodebbbb/authors/222/entries/249/comments/130/likes",
+  "page_number": 1,
+  "size": 50,
+  "count": 1,
+  "src": [
+    {
+      "type": "like",
+      "author": {
+        "type": "author",
+        "id": "http://nodebbbb/api/authors/222",
+        "host": "http://nodebbbb/api/",
+        "displayName": "Lara Croft",
+        "github": "http://github.com/laracroft",
+        "profileImage": "http://nodebbbb/api/authors/222/entries/217/image",
+        "web": "http://nodebbbb/authors/222"
+      },
+      "published": "2015-03-09T13:07:04+00:00",
+      "id": "http://localhost:8000/api/authors/222/liked/255",
+      "object": "http://nodeaaaa/api/authors/111/commented/130"
+    }
+  ]
+}
+```
+
+---
+
+## POST /api/authors/{AUTHOR_ID}/likes/create/
+
+### Endpoint Information
+- **URL**: `/api/authors/<uuid:author_id>/likes/create/`
+- **Method**: `POST`
+- **Content-Type**: `application/json`
+- **Authentication**: Required
+
+### Summary
+- Create a like on behalf of `{AUTHOR_ID}` for either a post or a comment.
+- Supply a `post_id` or `comment_id` in the JSON body (exactly one is required).
+
+**Request (like a post):**
+```bash
+curl -X POST "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999/likes/create/" \
+  -H "Content-Type: application/json" \
+  -H "Cookie: sessionid=your_session_id" \
+  -d '{ "post_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb" }'
+```
+
+**Request (like a comment):**
+```bash
+curl -X POST "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999/likes/create/" \
+  -H "Content-Type: application/json" \
+  -H "Cookie: sessionid=your_session_id" \
+  -d '{ "comment_id": "cccccccc-cccc-cccc-cccc-cccccccccccc" }'
+```
+
+**Response (201 Created):**
+```json
+{
+  "type": "like",
+  "author": {
+    "type": "author",
+    "id": "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999",
+    "host": "http://localhost:8000/api/",
+    "displayName": "Carlos",
+    "github": "http://github.com/carlos",
+    "profileImage": "",
+    "web": "http://localhost:8000/authors/Carlos"
+  },
+  "published": "2025-10-19T20:45:00+00:00",
+  "id": "http://localhost:8000/api/authors/99999999-9999-9999-9999-999999999999/liked/577a5e8c-5a4c-4aa8-9f8a-582c3ab28b0c",
+  "object": "http://localhost:8000/api/authors/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/entries/bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+}
+```
+
+If neither `post_id` nor `comment_id` is supplied, the endpoint returns `400 Bad Request`.
+
+---
+
+## GET /api/authors/{AUTHOR_FQID}/liked/
+
+### Endpoint Information
+- **URL**: `/api/authors/<path:author_fqid>/liked/`
+- **Method**: `GET`
+- **Authentication**: Optional (remote callers receive public/unlisted targets)
+
+### Summary
+- Retrieve likes created by an author identified by a fully-qualified ID.
+- Useful when processing remote references to a foreign author's activity.
+
+**Request:**
+```bash
+curl -X GET "http://localhost:8000/api/authors/http%3A%2F%2Fnodeaaaa%2Fapi%2Fauthors%2F111/liked/"
+```
+
+**Response (200 OK):**
+```json
+{
+  "type": "likes",
+  "id": "http://localhost:8000/api/authors/http://nodeaaaa/api/authors/111/liked",
+  "web": "http://nodeaaaa/authors/greg/liked",
+  "page_number": 1,
+  "size": 50,
+  "count": 2,
+  "src": [
+    {
+      "type": "like",
+      "author": {
+        "type": "author",
+        "id": "http://nodeaaaa/api/authors/111",
+        "host": "http://nodeaaaa/api/",
+        "displayName": "Greg Johnson",
+        "github": "http://github.com/gjohnson",
+        "profileImage": "https://i.imgur.com/k7XVwpB.jpeg",
+        "web": "http://nodeaaaa/authors/greg"
+      },
+      "published": "2015-03-09T13:07:04+00:00",
+      "id": "http://localhost:8000/api/authors/111/liked/166",
+      "object": "http://nodebbbb/api/authors/222/entries/249"
+    }
+  ]
+}
+```
+
+---
+
+## GET /api/liked/{LIKE_FQID}/
+
+### Endpoint Information
+- **URL**: `/api/liked/<path:like_fqid>/`
+- **Method**: `GET`
+- **Authentication**: Optional
+
+### Summary
+- Fetch a single like object using its fully-qualified ID.
+- Works for likes on both entries and comments.
+
+**Request:**
+```bash
+curl -X GET "http://localhost:8000/api/liked/http%3A%2F%2Fnodeaaaa%2Fapi%2Fauthors%2F111%2Fliked%2F166/"
+```
+
+**Response (200 OK):**
+```json
+{
+  "type": "like",
+  "author": {
+    "type": "author",
+    "id": "http://nodeaaaa/api/authors/111",
+    "host": "http://nodeaaaa/api/",
+    "displayName": "Greg Johnson",
+    "github": "http://github.com/gjohnson",
+    "profileImage": "https://i.imgur.com/k7XVwpB.jpeg",
+    "web": "http://nodeaaaa/authors/greg"
+  },
+  "published": "2015-03-09T13:07:04+00:00",
+  "id": "http://localhost:8000/api/authors/111/liked/166",
+  "object": "http://nodebbbb/api/authors/222/entries/249"
+}
+```
 
 ---
 

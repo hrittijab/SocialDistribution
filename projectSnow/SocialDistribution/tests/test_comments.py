@@ -153,11 +153,13 @@ class CommentAPITest(APITestCase):
         
         self.assertEqual(response.status_code, 200)
         comments_data = response.json()
-        self.assertEqual(len(comments_data), 2)
+        self.assertEqual(comments_data["type"], "comments")
+        self.assertEqual(comments_data["count"], 2)
+        self.assertEqual(len(comments_data["src"]), 2)
         
         # Verify comment order (newest first)
-        self.assertEqual(comments_data[0]['comment'], 'Second comment')
-        self.assertEqual(comments_data[1]['comment'], 'First comment')
+        self.assertEqual(comments_data["src"][0]['comment'], 'Second comment')
+        self.assertEqual(comments_data["src"][1]['comment'], 'First comment')
 
     def test_get_comments_empty_list(self):
         """
@@ -166,7 +168,10 @@ class CommentAPITest(APITestCase):
         response = self.client.get(self.comments_list_url(self.author1.id, self.public_post.id))
         
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.json()), 0)
+        data = response.json()
+        self.assertEqual(data["type"], "comments")
+        self.assertEqual(data["count"], 0)
+        self.assertEqual(len(data["src"]), 0)
 
     def test_get_comments_list_nonexistent_post(self):
         """
@@ -450,6 +455,30 @@ class CommentAPITest(APITestCase):
         self.assertEqual(comment.comment, 'Test comment via commented API')
         self.assertEqual(comment.author, self.author2)
         self.assertEqual(comment.post, self.public_post)
+
+    def test_commented_create_api_author_mismatch(self):
+        """
+        Ensure POST /api/authors/{AUTHOR_SERIAL}/commented/create rejects mismatched authenticated authors.
+        """
+        self.client.login(username='Carlos', password='ferrari2')
+
+        comment_data = {
+            "type": "comment",
+            "comment": "Author mismatch",
+            "contentType": "text/plain",
+            "entry": f"http://localhost:8000/api/authors/{self.author1.id}/entries/{self.public_post.id}"
+        }
+
+        response = self.client.post(
+            f'/api/authors/{self.author3.id}/commented/create/',
+            data=json.dumps(comment_data),
+            content_type='application/json'
+        )
+
+        self.assertEqual(response.status_code, 403)
+        result = response.json()
+        self.assertIn('error', result)
+        self.assertEqual(result['error'], 'Authenticated author does not match URL author')
     
     def test_commented_create_api_missing_type(self):
         """
@@ -1042,29 +1071,33 @@ class CommentAPITest(APITestCase):
         response = self.client.get(f'/api/authors/{self.author1.id}/entries/{self.friends_post.id}/comments/')
         self.assertEqual(response.status_code, 200)
         comments_data = response.json()
-        self.assertEqual(len(comments_data), 1)
-        self.assertEqual(comments_data[0]['comment'], 'Comment on friends-only post')
+        self.assertEqual(comments_data["count"], 1)
+        self.assertEqual(len(comments_data["src"]), 1)
+        self.assertEqual(comments_data["src"][0]['comment'], 'Comment on friends-only post')
         
         # Test 2: Comment author (Carlos) can see their own comment
         self.client.login(username='Carlos', password='ferrari2')
         response = self.client.get(f'/api/authors/{self.author1.id}/entries/{self.friends_post.id}/comments/')
         self.assertEqual(response.status_code, 200)
         comments_data = response.json()
-        self.assertEqual(len(comments_data), 1)
-        self.assertEqual(comments_data[0]['comment'], 'Comment on friends-only post')
+        self.assertEqual(comments_data["count"], 1)
+        self.assertEqual(len(comments_data["src"]), 1)
+        self.assertEqual(comments_data["src"][0]['comment'], 'Comment on friends-only post')
         
         # Test 3: Non-friend (Max) cannot see comments on friends-only post
         self.client.login(username='Max', password='redbull')
         response = self.client.get(f'/api/authors/{self.author1.id}/entries/{self.friends_post.id}/comments/')
         self.assertEqual(response.status_code, 200)
         comments_data = response.json()
-        self.assertEqual(len(comments_data), 0)  # Should be empty
+        self.assertEqual(comments_data["count"], 0)  # Should be empty
+        self.assertEqual(len(comments_data["src"]), 0)
         
         # Test 4: Unauthenticated user cannot see comments on friends-only post
         self.client.logout()
         response = self.client.get(f'/api/authors/{self.author1.id}/entries/{self.friends_post.id}/comments/')
         self.assertEqual(response.status_code, 200)
         comments_data = response.json()
-        self.assertEqual(len(comments_data), 0)  # Should be empty
+        self.assertEqual(comments_data["count"], 0)  # Should be empty
+        self.assertEqual(len(comments_data["src"]), 0)
 
 
