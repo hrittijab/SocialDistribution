@@ -24,13 +24,16 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from django.http import JsonResponse
 from .models import Author, Post, Comment, Like, Following, Inbox, RemoteNode
-from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer, CommentsSerializer, LikesSerializer, AuthorWriteSerializer
+from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer, CommentsSerializer, LikesSerializer, AuthorWriteSerializer, AuthorAdminSerializer, AuthorApprovalSerializer
 from .visibility_utils import get_visible_entries, can_access_post_comments_likes
 from django.core.exceptions import ObjectDoesNotExist
 import uuid
 import base64
 import binascii
 import re
+from datetime import datetime
+from django import forms
+from django.utils import timezone
 
 
 def _parse_basic_auth(header_value):
@@ -77,6 +80,12 @@ def login_view(request):
             user = authenticate(request, username=username, password=password)
 
             if user is not None:
+                # Check if the user's author account is approved
+                if hasattr(user, 'author'):
+                    if not user.author.is_approved:
+                        messages.error(request, 'Your account is pending approval by the node administrator. Please wait for approval before logging in.')
+                        return render(request, 'login.html', context)
+                
                 login(request, user)
                 messages.success(request, 'Welcome back!')
                 return redirect('stream')
@@ -139,17 +148,18 @@ def signup_view(request):
             user = User.objects.create_user(username=unique_username, email=email, password=password)
             Author.objects.create(
                 author_name=display_name or unique_username,
-                user=user
+                user=user,
+                is_approved=False  # New users need admin approval
             )
-            login(request, user)
 
-            messages.success(request, 'Account created successfully!')
+            messages.success(request, 'Account created successfully! Your registration is pending approval by the node administrator. You will be able to login once your account is approved.')
             if username_changed:
                 messages.info(
                     request,
                     f"The username '{username_input}' was already taken, so we registered you as '{unique_username}'."
                 )
-            return redirect('stream')
+            # Don't auto-login, redirect to login page instead
+            return redirect('login')
 
     return render(request, 'signup.html', {'form_data': form_data})
 
@@ -171,8 +181,8 @@ def home_view(request):
     context = {
         'author_count': Author.objects.count(),
         'post_count': Post.objects.count(),
-        'comment_count': Comment.objects.count(),
-        'like_count': Like.objects.count(),
+        'comment_count': Comment.objects.filter(is_deleted=False).count(),
+        'like_count': Like.objects.filter(is_deleted=False).count(),
         'recent_posts': Post.objects.all().order_by('-published')[:5]
     }
     
@@ -182,6 +192,12 @@ def home_view(request):
 @login_required
 def stream_view(request):
     """Render the stream/feed page with filtering options."""
+    # Additional security check: ensure user is approved
+    if hasattr(request.user, 'author') and not request.user.author.is_approved:
+        messages.error(request, 'Your account is pending approval by the node administrator.')
+        logout(request)
+        return redirect('login')
+    
     viewer = request.user.author
     filter_type = request.GET.get("filter", "all")
 
@@ -213,8 +229,8 @@ def stream_view(request):
     posts = posts.order_by("-published")
 
     for post in posts:
-        post.comments_count = post.comments.count()
-        post.likes_count = post.likes.count()
+        post.comments_count = post.comments.filter(is_deleted=False).count()
+        post.likes_count = post.likes.filter(is_deleted=False).count()
         post.rendered_content = post.render_content()
 
     return render(request, "stream.html", {
@@ -251,8 +267,8 @@ def profile_view(request, author_id):
     posts = posts.order_by("-published")
 
     for post in posts:
-        post.comments_count = post.comments.count()
-        post.likes_count = post.likes.count()
+        post.comments_count = post.comments.filter(is_deleted=False).count()
+        post.likes_count = post.likes.filter(is_deleted=False).count()
 
     is_own_profile = (viewer.id == author.id)
     follow_status = None
@@ -321,9 +337,9 @@ def entry_detail_view(request, author_id, post_id):
 
     if entry.visibility == Post.UNLISTED:
         # Load comments and likes for unlisted posts
-        comments = entry.comments.all().order_by("-published").prefetch_related('likes')
+        comments = entry.comments.filter(is_deleted=False).order_by("-published").prefetch_related('likes')
         entry.comments_count = comments.count()
-        entry.likes_count = entry.likes.count()
+        entry.likes_count = entry.likes.filter(is_deleted=False).count()
         return render(request, "entry_detail.html", {
             "post": entry,
             "author": author,
@@ -335,9 +351,9 @@ def entry_detail_view(request, author_id, post_id):
         messages.error(request, "You don't have permission to view this entry.")
         return redirect("stream")
 
-    comments = entry.comments.all().order_by("-published").prefetch_related('likes')
+    comments = entry.comments.filter(is_deleted=False).order_by("-published").prefetch_related('likes')
     entry.comments_count = comments.count()
-    entry.likes_count = entry.likes.count()
+    entry.likes_count = entry.likes.filter(is_deleted=False).count()
 
     return render(request, "entry_detail.html", {
         "post": entry,
@@ -357,9 +373,9 @@ def share_view(request, author_id, post_id):
         return render(request, "404.html", status=404)
     
     # Get comments and likes for the shared post
-    comments = entry.comments.all().order_by("-published").prefetch_related('likes')
+    comments = entry.comments.filter(is_deleted=False).order_by("-published").prefetch_related('likes')
     entry.comments_count = comments.count()
-    entry.likes_count = entry.likes.count()
+    entry.likes_count = entry.likes.filter(is_deleted=False).count()
     
     # Show shared post page
     return render(request, "shared.html", {
@@ -579,14 +595,12 @@ class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
     
     def perform_destroy(self, instance):
         user = self.request.user
-        if user.is_superuser:
-            instance.delete()
+        # Always soft delete - set visibility to DELETED
+        if hasattr(user, 'author') and user.author == instance.author:
+            instance.visibility = 'DELETED'
+            instance.save(update_fields=['visibility'])
         else:
-            if hasattr(user, 'author') and user.author == instance.author:
-                instance.visibility = 'DELETED'
-                instance.save(update_fields=['visibility'])
-            else:
-                raise PermissionDenied("Cannot delete another author's post")
+            raise PermissionDenied("Cannot delete another author's post")
         
 
 class VisibleEntriesView(generics.ListAPIView):
@@ -611,8 +625,8 @@ class CommentListView(generics.ListAPIView):
         else:
             post = get_object_or_404(Post, pk=self.kwargs['post_id'])
         self.post = post
-        # Get all comments on the post
-        comments = Comment.objects.filter(post=post).order_by('-published')
+        # Get all comments on the post (excluding soft deleted)
+        comments = Comment.objects.filter(post=post, is_deleted=False).order_by('-published')
         
         # Filter comments based on visibility rules:
         # * public posts: all comments visible
@@ -735,7 +749,7 @@ class PostLikesView(generics.ListAPIView):
         if post.visibility not in [Post.PUBLIC, Post.UNLISTED]:
             return Like.objects.none()
 
-        return Like.objects.filter(post=post).order_by('-published')
+        return Like.objects.filter(post=post, is_deleted=False).order_by('-published')
 
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())
@@ -832,18 +846,26 @@ def like_post_api(request):
     
     author = request.user.author
     
-    like, created = Like.objects.get_or_create(
-        author=author,
-        post=post
-    )
+    # Check for existing like (including soft deleted ones)
+    existing_like = Like.objects.filter(author=author, post=post).first()
     
-    if not created:
-        like.delete()
-        new_count = post.likes.count()
-        return JsonResponse({'success': True, 'action': 'unliked', 'like_count': new_count})
+    if existing_like and not existing_like.is_deleted:
+        # Unlike - soft delete
+        existing_like.is_deleted = True
+        existing_like.save()
+        action = 'unliked'
+    else:
+        # Like - create new or restore deleted
+        if existing_like and existing_like.is_deleted:
+            existing_like.is_deleted = False
+            existing_like.save()
+            like = existing_like
+        else:
+            like = Like.objects.create(author=author, post=post)
+        action = 'liked'
     
-    new_count = post.likes.count()
-    return JsonResponse({'success': True, 'action': 'liked', 'like_count': new_count})
+    new_count = post.likes.filter(is_deleted=False).count()
+    return JsonResponse({'success': True, 'action': action, 'like_count': new_count})
 
 @login_required
 @require_POST
@@ -930,7 +952,7 @@ def create_comment_api(request):
             'published': comment.published.isoformat(),
             'likes_count': 0
         },
-        'new_comment_count': post.comments.count()
+        'new_comment_count': post.comments.filter(is_deleted=False).count()
     })
 
 @login_required
@@ -949,7 +971,9 @@ def delete_comment_api(request, comment_id):
     if comment.author != request.user.author:
         return JsonResponse({'error': 'Permission denied'}, status=403)
     
-    comment.delete()
+    # Soft delete - mark as deleted but keep in database
+    comment.is_deleted = True
+    comment.save()
     return JsonResponse({'success': True})
 
 
@@ -966,17 +990,24 @@ def like_comment_api(request, comment_id):
         return JsonResponse({'error': 'Comment not found'}, status=404)
     
     # Check if already liked
-    existing_like = Like.objects.filter(author=request.user.author, comment=comment).first()
+    existing_like = Like.objects.filter(author=request.user.author, comment=comment, is_deleted=False).first()
     if existing_like:
-        # Unlike
-        existing_like.delete()
+        # Unlike - soft delete
+        existing_like.is_deleted = True
+        existing_like.save()
         action = 'unliked'
     else:
-        # Like
-        like = Like.objects.create(
-            author=request.user.author,
-            comment=comment
-        )
+        # Like - create new or restore deleted
+        deleted_like = Like.objects.filter(author=request.user.author, comment=comment, is_deleted=True).first()
+        if deleted_like:
+            deleted_like.is_deleted = False
+            deleted_like.save()
+            like = deleted_like
+        else:
+            like = Like.objects.create(
+                author=request.user.author,
+                comment=comment
+            )
         action = 'liked'
     
     new_count = comment.likes.count()
@@ -994,8 +1025,8 @@ def author_public_profile(request, author_id):
     posts = Post.objects.filter(author=author, visibility=Post.PUBLIC).order_by('-published')
 
     for p in posts:
-        p.comments_count = p.comments.count()
-        p.likes_count = p.likes.count()
+        p.comments_count = p.comments.filter(is_deleted=False).count()
+        p.likes_count = p.likes.filter(is_deleted=False).count()
         
     return render(request, 'profile.html', {
         'profile_author': author,   
@@ -1005,13 +1036,16 @@ def author_public_profile(request, author_id):
         'following_count': None,
     })
 
-    class AuthorForm(forms.ModelForm):
-        github = forms.URLField(required=False)
-        profile_image = forms.URLField(required=False)
+
+# Form for author profile editing
+class AuthorForm(forms.ModelForm):
+    github = forms.URLField(required=False)
+    profile_image = forms.URLField(required=False)
 
     class Meta:
         model = Author
         fields = ["author_name", "github", "profile_image"]
+
 
 # ========== MISSING API ENDPOINTS FOR COMPLETE SPECIFICATION ==========
 
@@ -1022,7 +1056,7 @@ def author_commented_list_api(request, author_id):
     """
     try:
         author = get_object_or_404(Author, pk=author_id)
-        comments = Comment.objects.filter(author=author).order_by('-published')[:5]
+        comments = Comment.objects.filter(author=author, is_deleted=False).order_by('-published')[:5]
         
         comments_data = []
         for comment in comments:
@@ -1075,14 +1109,14 @@ def author_liked_list_api(request, author_id):
     """
     try:
         author = get_object_or_404(Author, pk=author_id)
-        likes = Like.objects.filter(author=author).order_by('-published')[:5]
+        likes = Like.objects.filter(author=author, is_deleted=False).order_by('-published')[:5]
         
         likes_data = {
             "type": "likes",
             "id": f"{author.get_url()}/liked",
             "page_number": 1,
             "size": 5,
-            "count": Like.objects.filter(author=author).count(),
+            "count": Like.objects.filter(author=author, is_deleted=False).count(),
             "src": []
         }
         
@@ -1154,7 +1188,7 @@ def comments_by_entry_fqid_api(request, entry_fqid):
             "src": []
         })
     
-    comments = post.comments.all().order_by('-published')[:5]
+    comments = post.comments.filter(is_deleted=False).order_by('-published')[:5]
     
     comments_data = {
         "type": "comments",
@@ -1162,7 +1196,7 @@ def comments_by_entry_fqid_api(request, entry_fqid):
         "web": f"{post.get_web_url()}",
         "page_number": 1,
         "size": 5,
-        "count": post.comments.count(),
+        "count": post.comments.filter(is_deleted=False).count(),
         "src": []
     }
     
@@ -1182,7 +1216,7 @@ def comments_by_entry_fqid_api(request, entry_fqid):
                 "web": f"{comment.get_web_url()}/likes",
                 "page_number": 1,
                 "size": 50,
-                "count": comment.likes.count(),
+                "count": comment.likes.filter(is_deleted=False).count(),
                 "src": []
             }
         }
@@ -1293,12 +1327,13 @@ def commented_by_fqid_api(request, author_fqid):
     if is_remote_fqid:
         # This is a remote FQID request - only public and unlisted
         comments = Comment.objects.filter(
-            author=author, 
+            author=author,
+            is_deleted=False,
             post__visibility__in=[Post.PUBLIC, Post.UNLISTED]
         ).order_by('-published')[:5]
     else:
         # This is a local request - any entry
-        comments = Comment.objects.filter(author=author).order_by('-published')[:5]
+        comments = Comment.objects.filter(author=author, is_deleted=False).order_by('-published')[:5]
     
     comments_data = []
     for comment in comments:
@@ -1373,7 +1408,7 @@ def likes_by_entry_fqid_api(request, entry_fqid):
             "src": []
         })
     
-    likes = post.likes.all().order_by('-published')[:5]
+    likes = post.likes.filter(is_deleted=False).order_by('-published')[:5]
     
     likes_data = {
         "type": "likes",
@@ -1381,7 +1416,7 @@ def likes_by_entry_fqid_api(request, entry_fqid):
         "web": f"{post.get_web_url()}",
         "page_number": 1,
         "size": 50,
-        "count": post.likes.count(),
+        "count": post.likes.filter(is_deleted=False).count(),
         "src": []
     }
     
@@ -1413,7 +1448,7 @@ def comment_likes_by_fqid_api(request, author_id, post_id, comment_fqid):
     except Exception:
         return JsonResponse({'error': 'Comment not found'}, status=404)
     
-    likes = comment.likes.all().order_by('-published')[:5]
+    likes = comment.likes.filter(is_deleted=False).order_by('-published')[:5]
     
     likes_data = {
         "type": "likes",
@@ -1421,7 +1456,7 @@ def comment_likes_by_fqid_api(request, author_id, post_id, comment_fqid):
         "web": f"{comment.get_web_url()}/likes",
         "page_number": 1,
         "size": 50,
-        "count": comment.likes.count(),
+        "count": comment.likes.filter(is_deleted=False).count(),
         "src": []
     }
     
@@ -1453,7 +1488,7 @@ def liked_by_fqid_api(request, author_fqid):
     except Exception:
         return JsonResponse({'error': 'Author not found'}, status=404)
     
-    likes = Like.objects.filter(author=author).order_by('-published')[:5]
+    likes = Like.objects.filter(author=author, is_deleted=False).order_by('-published')[:5]
     
     likes_data = {
         "type": "likes",
@@ -1461,7 +1496,7 @@ def liked_by_fqid_api(request, author_fqid):
         "web": f"{author.node_url}/authors/{author.author_name}/liked",
         "page_number": 1,
         "size": 50,
-        "count": Like.objects.filter(author=author).count(),
+        "count": Like.objects.filter(author=author, is_deleted=False).count(),
         "src": []
     }
     
@@ -1518,7 +1553,6 @@ def inbox_api(request, author_id):
     - follow: follow requests
     """
     import json
-    from datetime import datetime
     import re
     
     remote_node, allowed = _authenticate_remote_node(request)
@@ -1950,5 +1984,115 @@ def _process_follow_inbox(recipient_author, data, remote_node):
     
     except Exception as e:
         return JsonResponse({'error': f'Error processing follow: {str(e)}'}, status=500), None
+
+
+# ========== ADMIN API ENDPOINTS FOR NODE MANAGEMENT ==========
+
+class AuthorAdminListView(generics.ListAPIView):
+    """
+    GET /api/admin/authors/
+    List all authors with admin details including approval status.
+    Requires admin (superuser) authentication.
+    """
+    serializer_class = AuthorAdminSerializer
+    permission_classes = [permissions.IsAdminUser]
+    
+    def get_queryset(self):
+        queryset = Author.objects.all().select_related('user')
+        
+        # Filter by approval status if provided
+        is_approved = self.request.query_params.get('is_approved', None)
+        if is_approved is not None:
+            is_approved = is_approved.lower() == 'true'
+            queryset = queryset.filter(is_approved=is_approved)
+        
+        return queryset.order_by('-created_at')
+
+
+class AuthorAdminDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """
+    GET /api/admin/authors/{id}/
+    Retrieve author details for admin.
+    
+    PATCH /api/admin/authors/{id}/
+    Update author approval status and other admin fields.
+    
+    DELETE /api/admin/authors/{id}/
+    Delete author (cascades to posts, comments, etc.).
+    
+    Requires admin (superuser) authentication.
+    """
+    serializer_class = AuthorAdminSerializer
+    permission_classes = [permissions.IsAdminUser]
+    
+    def get_queryset(self):
+        return Author.objects.all().select_related('user')
+
+
+class AuthorBatchApproveView(generics.CreateAPIView):
+    """
+    POST /api/admin/authors/batch-approve/
+    Batch approve multiple authors.
+    
+    Request body:
+    {
+        "author_ids": ["uuid1", "uuid2", ...]
+    }
+    
+    Requires admin (superuser) authentication.
+    """
+    serializer_class = AuthorApprovalSerializer
+    permission_classes = [permissions.IsAdminUser]
+    
+    def create(self, request, *args, **kwargs):
+        author_ids = request.data.get('author_ids', [])
+        if not author_ids:
+            return Response({'error': 'No author_ids provided'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Validate author IDs and filter existing ones
+        try:
+            authors = Author.objects.filter(id__in=author_ids)
+            count = authors.update(is_approved=True)
+            
+            return Response({
+                'success': True,
+                'message': f'Successfully approved {count} author(s)',
+                'approved_count': count
+            }, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class AuthorBatchRejectView(generics.CreateAPIView):
+    """
+    POST /api/admin/authors/batch-reject/
+    Batch reject (unapprove) multiple authors.
+    
+    Request body:
+    {
+        "author_ids": ["uuid1", "uuid2", ...]
+    }
+    
+    Requires admin (superuser) authentication.
+    """
+    serializer_class = AuthorApprovalSerializer
+    permission_classes = [permissions.IsAdminUser]
+    
+    def create(self, request, *args, **kwargs):
+        author_ids = request.data.get('author_ids', [])
+        if not author_ids:
+            return Response({'error': 'No author_ids provided'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            authors = Author.objects.filter(id__in=author_ids)
+            count = authors.update(is_approved=False)
+            
+            return Response({
+                'success': True,
+                'message': f'Successfully rejected {count} author(s)',
+                'rejected_count': count
+            }, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
         

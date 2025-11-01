@@ -15,6 +15,8 @@ import bleach
 import re
 
 
+
+
 '''
     Author Model:
     Represents a user profile within the network.
@@ -33,6 +35,9 @@ class Author(models.Model):
     github = models.URLField(blank=True, null=True)
     profile_image = models.URLField(blank=True, null=True)
     description = models.TextField(blank=True, null=True)
+    is_approved = models.BooleanField(default=False, help_text="Whether this author has been approved by node administrator")
+    created_at = models.DateTimeField(default=timezone.now, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
 
     def get_url(self):
         return f"{self.node_url}/api/authors/{self.id}"
@@ -200,6 +205,7 @@ class Comment(models.Model):
     comment = models.TextField()
     content_type = models.CharField(max_length=50, choices=CONTENT_TYPE_CHOICES, default='text/plain')
     published = models.DateTimeField(auto_now_add=True)
+    is_deleted = models.BooleanField(default=False, help_text="Soft delete flag for admin review")
 
     class Meta:
         ordering = ["-published"]
@@ -220,6 +226,7 @@ class Like(models.Model):
     post = models.ForeignKey('Post', on_delete=models.CASCADE, related_name='likes', null=True, blank=True)
     comment = models.ForeignKey('Comment', on_delete=models.CASCADE, related_name='likes', null=True, blank=True)
     published = models.DateTimeField(auto_now_add=True)
+    is_deleted = models.BooleanField(default=False, help_text="Soft delete flag for admin review")
 
     class Meta:
         ordering = ["-published"]
