@@ -7,7 +7,9 @@ The following written with completion assistance from Anysphere, Cursor: post li
 The following written with completion assistance from Anysphere, Cursor: check that the front end is talking to the apis and remove/edit duplications
 The following written with completion assistance from Anysphere, Cursor: help me implement the inbox related api endpoints for comments and likes. add anything else that is  missing from the above requirements. (25October)
 The following written with completion assistance from Anysphere, Cursor: these are the inbox api specifications is everything implemented? correct and add anything that still needs to be added. (28 October)
-ChatGPT 5, OpenAI, 2025-10-30, https://chatgpt.com/c/6904105b-4954-8323-99af-5d52c9766a51
+ChatGPT 5, OpenAI, 2025-10-30, https://chatgpt.com/c/6904105b-4954-8323-99af-5d52c9766a51d
+The following written with completion assistance from Anysphere, Cursor: normalize inbox structure to avoid lists in database. if there is any other model using lists fix that. 
+
 """
 import uuid
 from django.shortcuts import render, get_object_or_404, redirect
@@ -1545,49 +1547,64 @@ def inbox_api(request, author_id):
     if not activity_type:
         return JsonResponse({'error': 'Missing type field'}, status=400)
     
-    # Store in inbox
-    inbox_item = Inbox.objects.create(
-        author=author,
-        activity_type=activity_type,
-        data=data,
-        processed=False,
-        source_node=remote_node
-    )
-    
-    # Process based on type
+    # Process based on type and create normalized inbox entry
     try:
         if activity_type == 'post' or activity_type == 'entry':
             # Handle entry/post
-            result = _process_entry_inbox(author, data, inbox_item)
+            result, created_obj = _process_entry_inbox(author, data, remote_node)
+            if result.status_code == 200 and created_obj:
+                Inbox.objects.create(
+                    author=author,
+                    activity_type='entry',
+                    related_post=created_obj,
+                    processed=True,
+                    source_node=remote_node
+                )
+            return result
         
         elif activity_type == 'comment':
             # Handle comment
-            result = _process_comment_inbox(author, data, inbox_item)
+            result, created_obj = _process_comment_inbox(author, data, remote_node)
+            if result.status_code == 200 and created_obj:
+                Inbox.objects.create(
+                    author=author,
+                    activity_type='comment',
+                    related_comment=created_obj,
+                    processed=True,
+                    source_node=remote_node
+                )
+            return result
         
         elif activity_type == 'like':
             # Handle like
-            result = _process_like_inbox(author, data, inbox_item)
+            result, created_obj = _process_like_inbox(author, data, remote_node)
+            if result.status_code == 200 and created_obj:
+                Inbox.objects.create(
+                    author=author,
+                    activity_type='like',
+                    related_like=created_obj,
+                    processed=True,
+                    source_node=remote_node
+                )
+            return result
         
         elif activity_type == 'follow':
             # Handle follow request
-            result = _process_follow_inbox(author, data, inbox_item)
+            result, created_obj = _process_follow_inbox(author, data, remote_node)
+            if result.status_code == 200 and created_obj:
+                Inbox.objects.create(
+                    author=author,
+                    activity_type='follow',
+                    related_follow=created_obj,
+                    processed=True,
+                    source_node=remote_node
+                )
+            return result
         
         else:
-            inbox_item.processed = True
-            inbox_item.save()
             return JsonResponse({'error': f'Unknown activity type: {activity_type}'}, status=400)
-        
-        # Mark as processed if successful
-        if result.status_code == 200:
-            inbox_item.processed = True
-            inbox_item.save()
-        
-        return result
     
     except Exception as e:
-        # Mark as processed even if there was an error (to avoid reprocessing)
-        inbox_item.processed = True
-        inbox_item.save()
         return JsonResponse({'error': str(e)}, status=500)
 
 
@@ -1638,13 +1655,13 @@ def _get_or_create_remote_author(author_data):
         return author
 
 
-def _process_entry_inbox(recipient_author, data, inbox_item=None):
-    """Process an entry/post sent to inbox"""
+def _process_entry_inbox(recipient_author, data, remote_node):
+    """Process an entry/post sent to inbox. Returns (response, created_object)."""
     try:
         # Get or create the post author
         author_data = data.get('author', {})
         if not author_data:
-            return JsonResponse({'error': 'Missing author field'}, status=400)
+            return JsonResponse({'error': 'Missing author field'}, status=400), None
         
         post_author = _get_or_create_remote_author(author_data)
         
@@ -1697,26 +1714,26 @@ def _process_entry_inbox(recipient_author, data, inbox_item=None):
                 description=data.get('description', '')
             )
         
-        return JsonResponse({'success': True, 'message': 'Entry processed'}, status=200)
+        return JsonResponse({'success': True, 'message': 'Entry processed'}, status=200), post
     
     except Exception as e:
-        return JsonResponse({'error': f'Error processing entry: {str(e)}'}, status=500)
+        return JsonResponse({'error': f'Error processing entry: {str(e)}'}, status=500), None
 
 
-def _process_comment_inbox(recipient_author, data, inbox_item=None):
-    """Process a comment sent to inbox"""
+def _process_comment_inbox(recipient_author, data, remote_node):
+    """Process a comment sent to inbox. Returns (response, created_object)."""
     try:
         # Get or create comment author
         author_data = data.get('author', {})
         if not author_data:
-            return JsonResponse({'error': 'Missing author field'}, status=400)
+            return JsonResponse({'error': 'Missing author field'}, status=400), None
         
         comment_author = _get_or_create_remote_author(author_data)
         
         # Get entry/post URL
         entry_url = data.get('entry', '')
         if not entry_url:
-            return JsonResponse({'error': 'Missing entry field'}, status=400)
+            return JsonResponse({'error': 'Missing entry field'}, status=400), None
         
         # Extract post ID from entry URL
         if '/entries/' in entry_url or '/posts/' in entry_url:
@@ -1724,14 +1741,14 @@ def _process_comment_inbox(recipient_author, data, inbox_item=None):
             if match:
                 post_id = match.group(1)
             else:
-                return JsonResponse({'error': 'Invalid entry URL format'}, status=400)
+                return JsonResponse({'error': 'Invalid entry URL format'}, status=400), None
         else:
-            return JsonResponse({'error': 'Invalid entry URL format'}, status=400)
+            return JsonResponse({'error': 'Invalid entry URL format'}, status=400), None
         
         try:
             post = Post.objects.get(pk=post_id)
         except Post.DoesNotExist:
-            return JsonResponse({'error': 'Post not found'}, status=404)
+            return JsonResponse({'error': 'Post not found'}, status=404), None
         
         # Get comment ID
         comment_id = data.get('id', '')
@@ -1776,26 +1793,26 @@ def _process_comment_inbox(recipient_author, data, inbox_item=None):
                 published=published_time
             )
         
-        return JsonResponse({'success': True, 'message': 'Comment processed'}, status=200)
+        return JsonResponse({'success': True, 'message': 'Comment processed'}, status=200), comment
     
     except Exception as e:
-        return JsonResponse({'error': f'Error processing comment: {str(e)}'}, status=500)
+        return JsonResponse({'error': f'Error processing comment: {str(e)}'}, status=500), None
 
 
-def _process_like_inbox(recipient_author, data, inbox_item=None):
-    """Process a like sent to inbox"""
+def _process_like_inbox(recipient_author, data, remote_node):
+    """Process a like sent to inbox. Returns (response, created_object)."""
     try:
         # Get or create like author
         author_data = data.get('author', {})
         if not author_data:
-            return JsonResponse({'error': 'Missing author field'}, status=400)
+            return JsonResponse({'error': 'Missing author field'}, status=400), None
         
         like_author = _get_or_create_remote_author(author_data)
         
         # Get object URL (what was liked)
         object_url = data.get('object', '')
         if not object_url:
-            return JsonResponse({'error': 'Missing object field'}, status=400)
+            return JsonResponse({'error': 'Missing object field'}, status=400), None
         
         # Determine if it's a post or comment like
         post = None
@@ -1809,9 +1826,9 @@ def _process_like_inbox(recipient_author, data, inbox_item=None):
                 try:
                     post = Post.objects.get(pk=post_id)
                 except Post.DoesNotExist:
-                    return JsonResponse({'error': 'Post not found'}, status=404)
+                    return JsonResponse({'error': 'Post not found'}, status=404), None
             else:
-                return JsonResponse({'error': 'Invalid object URL format'}, status=400)
+                return JsonResponse({'error': 'Invalid object URL format'}, status=400), None
         
         elif '/comments/' in object_url or '/commented/' in object_url:
             # Liked a comment
@@ -1822,12 +1839,12 @@ def _process_like_inbox(recipient_author, data, inbox_item=None):
                     comment = Comment.objects.get(pk=comment_id)
                     post = comment.post
                 except Comment.DoesNotExist:
-                    return JsonResponse({'error': 'Comment not found'}, status=404)
+                    return JsonResponse({'error': 'Comment not found'}, status=404), None
             else:
-                return JsonResponse({'error': 'Invalid object URL format'}, status=400)
+                return JsonResponse({'error': 'Invalid object URL format'}, status=400), None
         
         if not post and not comment:
-            return JsonResponse({'error': 'Could not determine liked object'}, status=400)
+            return JsonResponse({'error': 'Could not determine liked object'}, status=400), None
         
         # Get like ID
         like_id = data.get('id', '')
@@ -1856,6 +1873,7 @@ def _process_like_inbox(recipient_author, data, inbox_item=None):
                     pass
             existing_like.published = published_time
             existing_like.save()
+            like = existing_like
         else:
             # Create new like
             published_time = timezone.now()
@@ -1875,20 +1893,20 @@ def _process_like_inbox(recipient_author, data, inbox_item=None):
                 published=published_time
             )
         
-        return JsonResponse({'success': True, 'message': 'Like processed'}, status=200)
+        return JsonResponse({'success': True, 'message': 'Like processed'}, status=200), like
     
     except Exception as e:
-        return JsonResponse({'error': f'Error processing like: {str(e)}'}, status=500)
+        return JsonResponse({'error': f'Error processing like: {str(e)}'}, status=500), None
 
 
-def _process_follow_inbox(recipient_author, data, inbox_item=None):
-    """Process a follow request sent to inbox"""
+def _process_follow_inbox(recipient_author, data, remote_node):
+    """Process a follow request sent to inbox. Returns (response, created_object)."""
     try:
         # Get or create follower author
         # The follower is typically in the "actor" or "author" field
         follower_data = data.get('actor', data.get('author', {}))
         if not follower_data:
-            return JsonResponse({'error': 'Missing actor/author field'}, status=400)
+            return JsonResponse({'error': 'Missing actor/author field'}, status=400), None
         
         follower = _get_or_create_remote_author(follower_data)
         
@@ -1928,9 +1946,9 @@ def _process_follow_inbox(recipient_author, data, inbox_item=None):
                 following.status = 'pending'
                 following.save()
         
-        return JsonResponse({'success': True, 'message': 'Follow request processed'}, status=200)
+        return JsonResponse({'success': True, 'message': 'Follow request processed'}, status=200), following
     
     except Exception as e:
-        return JsonResponse({'error': f'Error processing follow: {str(e)}'}, status=500)
+        return JsonResponse({'error': f'Error processing follow: {str(e)}'}, status=500), None
 
         

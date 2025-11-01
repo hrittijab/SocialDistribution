@@ -91,10 +91,10 @@ class Post(models.Model):
         ordering = ["-published"]
 
     def get_url(self):
-        return f"{self.author.node_url}/api/authors/{self.author.id}/posts/{self.id}"
+        return f"{self.author.node_url}/api/authors/{self.author.id}/entries/{self.id}"
     
     def get_web_url(self):
-        return f"{self.author.node_url}/authors/{self.author.id}/posts/{self.id}"
+        return f"{self.author.node_url}/authors/{self.author.id}/entries/{self.id}"
     
     def render_content(self):
         '''Returns HTML-rendered version of the content safely.'''
@@ -237,7 +237,7 @@ class Like(models.Model):
         if self.post:
             return self.post.get_url()
         elif self.comment:
-            return self.comment.get_web_url()
+            return self.comment.get_url()
         return None
 
     def __str__(self):
@@ -275,6 +275,9 @@ class Inbox(models.Model):
     Inbox Model:
     Stores incoming activities (posts, comments, likes, follow requests) for an author.
     Used by remote nodes to send activities to authors on this node.
+    
+    NOTE: Normalized to avoid storing arrays in database fields per spec requirement.
+    Instead of JSONField, we reference the actual Post/Comment/Like/Following objects.
     """
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     author = models.ForeignKey('Author', on_delete=models.CASCADE, related_name='inbox_items')
@@ -287,8 +290,36 @@ class Inbox(models.Model):
         ('follow', 'Follow'),
     ])
     
-    # Raw JSON data of the activity
-    data = models.JSONField()
+    # Normalized references instead of JSON blob (no arrays in DB fields)
+    # Exactly one of these should be set based on activity_type
+    related_post = models.ForeignKey(
+        'Post',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='inbox_notifications'
+    )
+    related_comment = models.ForeignKey(
+        'Comment',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='inbox_notifications'
+    )
+    related_like = models.ForeignKey(
+        'Like',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='inbox_notifications'
+    )
+    related_follow = models.ForeignKey(
+        'Following',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='inbox_notifications'
+    )
     
     # When the activity was received
     received_at = models.DateTimeField(auto_now_add=True)
@@ -310,3 +341,15 @@ class Inbox(models.Model):
     
     def __str__(self):
         return f"Inbox item {self.activity_type} for {self.author.author_name}"
+    
+    def get_related_object(self):
+        """Get the actual object referenced by this inbox item"""
+        if self.related_post:
+            return self.related_post
+        elif self.related_comment:
+            return self.related_comment
+        elif self.related_like:
+            return self.related_like
+        elif self.related_follow:
+            return self.related_follow
+        return None
