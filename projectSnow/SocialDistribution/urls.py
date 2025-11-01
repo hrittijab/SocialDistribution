@@ -24,7 +24,7 @@ urlpatterns = [
     path('authors/<uuid:author_id>/posts/<uuid:post_id>/edit/', views.entry_edit_view, name='entry-edit'),
     path('authors/<uuid:author_id>/posts/<uuid:post_id>/comment/', views.add_comment_view, name='add-comment'),
     path('authors/<uuid:author_id>/public/', views.author_public_profile, name='author-public-profile'),
-    path('authors/<uuid:author_id>/profile/', views.profile_view, name='profile'),   
+    path('authors/<uuid:author_id>/profile/', views.profile_view, name='profile'),
 
 
     path('entry/<uuid:author_id>/<uuid:post_id>/', views.share_view, name='share'),
@@ -47,7 +47,7 @@ urlpatterns = [
 
     # Comments (spec-compliant with "entries")
     path('api/authors/<uuid:author_id>/entries/<uuid:post_id>/comments/', views.CommentListView.as_view(), name='entry-comments-list-api'),
-    
+
     # Local/custom comment endpoints
     path('api/comments/create/', views.create_comment_api, name='create-comment-api'),
     path('api/comments/<uuid:comment_id>/delete/', views.delete_comment_api, name='delete-comment-api'),
@@ -55,7 +55,7 @@ urlpatterns = [
 
     # Likes (spec-compliant with "entries")
     path('api/authors/<uuid:author_id>/entries/<uuid:post_id>/likes/', views.PostLikesView.as_view(), name='entry-likes-api'),
-    
+
     # Local/custom like endpoints
     path('api/authors/<uuid:author_id>/likes/create/', views.LikeCreateView.as_view(), name='like-create-api'),
     path('api/likes/', views.like_post_api, name='like-post-api'),
@@ -63,33 +63,36 @@ urlpatterns = [
     # Following API
     path('api/authors/<uuid:author_id>/followers/', views.FollowersListView.as_view(), name='followers-list-api'),
     path('api/authors/<uuid:author_id>/following/', views.FollowingListView.as_view(), name='following-list-api'),
-    path("api/follow/", views.follow_author_api, name="follow-author-api"), 
+    path("api/follow/", views.follow_author_api, name="follow-author-api"),
     path("api/follow/unfollow/<int:pk>/", views.unfollow, name="unfollow"),
-    
+
     # Commented API (local endpoints - Part 1)
     path('api/authors/<uuid:author_id>/commented/', views.author_commented_list_api, name='author-commented-list-api'),
     path('api/authors/<uuid:author_id>/commented/<uuid:comment_id>/', views.author_commented_detail_api, name='author-commented-detail-api'),
-    
+
     # Liked API (local endpoints - Part 1)
     path('api/authors/<uuid:author_id>/liked/', views.author_liked_list_api, name='author-liked-list-api'),
     path('api/authors/<uuid:author_id>/liked/<uuid:like_id>/', views.author_liked_detail_api, name='author-liked-detail-api'),
-    
+
     # ========== ADDITIONAL REQUIRED ENDPOINTS FOR COMPLETE SPECIFICATION ==========
-    
+
     # Comments API - Additional endpoints
     path('api/entries/<path:entry_fqid>/comments/', views.comments_by_entry_fqid_api, name='comments-by-entry-fqid-api'),
     path('api/authors/<uuid:author_id>/entries/<uuid:post_id>/comment/<path:comment_fqid>/', views.comment_by_fqid_api, name='comment-by-fqid-api'),
-    
+
     # Commented API - Additional endpoints (POST for creating comments)
     path('api/authors/<uuid:author_id>/commented/create/', views.commented_create_api, name='commented-create-api'),
     path('api/authors/<path:author_fqid>/commented/', views.commented_by_fqid_api, name='commented-by-fqid-api'),
     path('api/commented/<path:comment_fqid>/', views.comment_detail_by_fqid_api, name='comment-detail-by-fqid-api'),
-    
+
     # Likes API - Additional endpoints
     path('api/entries/<path:entry_fqid>/likes/', views.likes_by_entry_fqid_api, name='likes-by-entry-fqid-api'),
     path('api/authors/<uuid:author_id>/entries/<uuid:post_id>/comments/<path:comment_fqid>/likes/', views.comment_likes_by_fqid_api, name='comment-likes-by-fqid-api'),
-    
+
     # Liked API - Additional endpoints
     path('api/authors/<path:author_fqid>/liked/', views.liked_by_fqid_api, name='liked-by-fqid-api'),
     path('api/liked/<path:like_fqid>/', views.like_detail_by_fqid_api, name='like-detail-by-fqid-api'),
+
+    # Inbox API
+    path('api/authors/<uuid:author_id>/inbox/', views.inbox_api, name='inbox-api'),
 ]

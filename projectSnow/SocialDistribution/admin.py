@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Author, Post, Entry, Comment, Like
+from .models import Author, Post, Entry, Comment, Like, RemoteNode
 
 # Register your models here.
 
@@ -52,3 +52,10 @@ class LikeAdmin(admin.ModelAdmin):
             return f"Comment: {obj.comment.comment[:30]}"
         return "Unknown"
     get_object.short_description = 'Liked Object'
+
+
+@admin.register(RemoteNode)
+class RemoteNodeAdmin(admin.ModelAdmin):
+    list_display = ['display_name', 'base_url', 'username', 'enabled', 'created_at']
+    list_filter = ['enabled', 'created_at']
+    search_fields = ['display_name', 'base_url', 'username']
