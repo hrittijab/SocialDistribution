@@ -20,11 +20,43 @@ from rest_framework import generics, permissions, status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from django.http import JsonResponse
-from .models import Author, Post, Comment, Like, Following, Inbox
+from .models import Author, Post, Comment, Like, Following, Inbox, RemoteNode
 from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer, CommentsSerializer, LikesSerializer, AuthorWriteSerializer
 from .visibility_utils import get_visible_entries, can_access_post_comments_likes
 from django.core.exceptions import ObjectDoesNotExist
 import uuid
+import base64
+import binascii
+
+
+def _parse_basic_auth(header_value):
+    if not header_value or not header_value.startswith('Basic '):
+        return None, None
+    try:
+        decoded = base64.b64decode(header_value.split(' ', 1)[1]).decode('utf-8')
+        username, password = decoded.split(':', 1)
+        return username, password
+    except (binascii.Error, ValueError, UnicodeDecodeError):
+        return None, None
+
+
+def _authenticate_remote_node(request):
+    username, password = _parse_basic_auth(request.META.get('HTTP_AUTHORIZATION', ''))
+    if not username or not password:
+        return None, False
+
+    try:
+        remote_node = RemoteNode.objects.get(username=username)
+    except RemoteNode.DoesNotExist:
+        return None, False
+
+    if remote_node.password != password:
+        return None, False
+
+    if not remote_node.enabled:
+        return remote_node, False
+
+    return remote_node, True
 
 
 def login_view(request):
@@ -1484,6 +1516,16 @@ def inbox_api(request, author_id):
     from datetime import datetime
     import re
     
+    remote_node, allowed = _authenticate_remote_node(request)
+
+    if remote_node is None:
+        response = JsonResponse({'error': 'Unauthorized'}, status=401)
+        response['WWW-Authenticate'] = 'Basic realm="Node Inbox"'
+        return response
+
+    if not allowed:
+        return JsonResponse({'error': 'Remote node access disabled'}, status=403)
+
     try:
         # Get the target author
         author = get_object_or_404(Author, pk=author_id)
@@ -1505,7 +1547,8 @@ def inbox_api(request, author_id):
         author=author,
         activity_type=activity_type,
         data=data,
-        processed=False
+        processed=False,
+        source_node=remote_node
     )
     
     # Process based on type

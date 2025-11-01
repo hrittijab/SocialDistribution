@@ -248,6 +248,28 @@ class Like(models.Model):
         return f"Like by {self.author.author_name}"
 
 
+class RemoteNode(models.Model):
+    """
+    Stores credentials for remote nodes that are allowed to connect to this node.
+    Following written with completion assistance from Anysphere., Cursor: help me implement a model that will help with the remode node endpoints as per the requirements
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    display_name = models.CharField(max_length=255, blank=True)
+    base_url = models.URLField(unique=True)
+    username = models.CharField(max_length=255, unique=True)
+    password = models.CharField(max_length=255)
+    enabled = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["display_name", "base_url"]
+
+    def __str__(self):
+        return self.display_name or self.base_url
+
+
 class Inbox(models.Model):
     """
     Inbox Model:
@@ -273,6 +295,15 @@ class Inbox(models.Model):
     
     # Whether the activity has been processed
     processed = models.BooleanField(default=False)
+
+    # Remote node that submitted the activity (if applicable)
+    source_node = models.ForeignKey(
+        RemoteNode,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="inbox_items"
+    )
     
     class Meta:
         ordering = ["-received_at"]
