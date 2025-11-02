@@ -225,7 +225,8 @@ def stream_view(request):
         posts = friends_posts.distinct()
 
     elif filter_type == "images":
-        posts = posts.filter(image__isnull=False).exclude(image="")
+        # Filter for posts that have an image (not null and not empty string)
+        posts = posts.exclude(image__isnull=True).exclude(image="")
     posts = posts.order_by("-published")
 
     for post in posts:
@@ -233,9 +234,15 @@ def stream_view(request):
         post.likes_count = post.likes.filter(is_deleted=False).count()
         post.rendered_content = post.render_content
 
+    # Calculate follower/following counts (only accepted)
+    followers_count = viewer.followers.filter(status='accepted').count()
+    following_count = viewer.following.filter(status='accepted').count()
+
     return render(request, "stream.html", {
         "posts": posts,
-        "current_filter": filter_type
+        "current_filter": filter_type,
+        "followers_count": followers_count,
+        "following_count": following_count,
     })
 
 
