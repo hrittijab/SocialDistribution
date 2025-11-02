@@ -38,6 +38,7 @@ CSRF_TRUSTED_ORIGINS = [
     'http://127.0.0.1:8000',
     'http://localhost:8000',
 ]
+
 # Add Heroku domain to CSRF trusted origins
 if 'DYNO' in os.environ:
     heroku_app_name = os.environ.get('HEROKU_APP_NAME', '')
