@@ -225,7 +225,8 @@ def stream_view(request):
         posts = friends_posts.distinct()
 
     elif filter_type == "images":
-        posts = posts.filter(image__isnull=False).exclude(image="")
+        # Filter for posts that have an image (not null and not empty string)
+        posts = posts.exclude(image__isnull=True).exclude(image="")
     posts = posts.order_by("-published")
 
     for post in posts:
@@ -233,9 +234,15 @@ def stream_view(request):
         post.likes_count = post.likes.filter(is_deleted=False).count()
         post.rendered_content = post.render_content
 
+    # Calculate follower/following counts (only accepted)
+    followers_count = viewer.followers.filter(status='accepted').count()
+    following_count = viewer.following.filter(status='accepted').count()
+
     return render(request, "stream.html", {
         "posts": posts,
-        "current_filter": filter_type
+        "current_filter": filter_type,
+        "followers_count": followers_count,
+        "following_count": following_count,
     })
 
 
@@ -569,7 +576,13 @@ class PostListCreateView(generics.ListCreateAPIView):
         user = self.request.user
         if not hasattr(user, 'author') or user.author != author:
             raise PermissionDenied("You cannot create posts for other authors.")
-        serializer.save(author=author)
+        post = serializer.save(author=author)
+        
+        # Push to followers' inboxes (async in background)
+        try:
+            push_entry_to_followers(post)
+        except Exception as e:
+            print(f"[Outbound] Failed to push entry to followers: {e}")
 
 '''
     PostDetailView:
@@ -732,7 +745,13 @@ class CommentCreateView(generics.CreateAPIView):
                     from rest_framework.exceptions import PermissionDenied
                     raise PermissionDenied("Must be friends with post author to comment on friends-only posts")
         
-        serializer.save(author=author, post=post)
+        comment = serializer.save(author=author, post=post)
+        
+        # Push comment to post author's inbox
+        try:
+            push_comment_to_author(comment)
+        except Exception as e:
+            print(f"[Outbound] Failed to push comment: {e}")
 
 
 # Like API Views  
@@ -788,12 +807,18 @@ class LikeCreateView(generics.CreateAPIView):
         
         if post_id:
             post = get_object_or_404(Post, pk=post_id)
-            serializer.save(author=author, post=post)
+            like = serializer.save(author=author, post=post)
         elif comment_id:
             comment = get_object_or_404(Comment, pk=comment_id)
-            serializer.save(author=author, comment=comment)
+            like = serializer.save(author=author, comment=comment)
         else:
             raise ValueError("Must specify either post_id or comment_id")
+        
+        # Push like to author's inbox
+        try:
+            push_like_to_author(like)
+        except Exception as e:
+            print(f"[Outbound] Failed to push like: {e}")
         
 
 """
@@ -863,6 +888,12 @@ def like_post_api(request):
         else:
             like = Like.objects.create(author=author, post=post)
         action = 'liked'
+        
+        # Push like to author's inbox
+        try:
+            push_like_to_author(like)
+        except Exception as e:
+            print(f"[Outbound] Failed to push like: {e}")
     
     new_count = post.likes.filter(is_deleted=False).count()
     return JsonResponse({'success': True, 'action': action, 'like_count': new_count})
@@ -891,6 +922,14 @@ def follow_author_api(request):
                 followee=followee,
                 defaults={'status': 'pending'}
             )
+            
+            # Push follow request to followee's inbox
+            if created:
+                try:
+                    push_follow_to_author(following)
+                except Exception as e:
+                    print(f"[Outbound] Failed to push follow request: {e}")
+            
             return JsonResponse({
                 'success': True, 
                 'action': 'followed',
@@ -941,6 +980,12 @@ def create_comment_api(request):
         comment=comment_text,
         content_type='text/plain'
     )
+    
+    # Push comment to author's inbox
+    try:
+        push_comment_to_author(comment)
+    except Exception as e:
+        print(f"[Outbound] Failed to push comment: {e}")
     
     return JsonResponse({
         'success': True, 
@@ -1009,6 +1054,12 @@ def like_comment_api(request, comment_id):
                 comment=comment
             )
         action = 'liked'
+        
+        # Push like to author's inbox
+        try:
+            push_like_to_author(like)
+        except Exception as e:
+            print(f"[Outbound] Failed to push comment like: {e}")
     
     new_count = comment.likes.count()
     return JsonResponse({
@@ -1984,6 +2035,175 @@ def _process_follow_inbox(recipient_author, data, remote_node):
     
     except Exception as e:
         return JsonResponse({'error': f'Error processing follow: {str(e)}'}, status=500), None
+
+
+# ========== OUTBOUND PUSH TO REMOTE INBOXES ==========
+
+def _push_to_remote_inbox(remote_author, activity_data, activity_type="entry"):
+    """
+    Push an activity (entry, like, comment, follow) to a remote author's inbox.
+    
+    Args:
+        remote_author: The Author object to send to
+        activity_data: The activity object data (dict)
+        activity_type: Type of activity (entry, like, comment, follow)
+    
+    Returns:
+        (success: bool, message: str)
+    """
+    import requests
+    import json
+    
+    # Don't push to local authors
+    if not remote_author.node_url or remote_author.user is not None:
+        return True, "Local author, no push needed"
+    
+    # Get the remote node credentials
+    try:
+        remote_node = RemoteNode.objects.get(base_url__istartswith=remote_author.node_url)
+    except RemoteNode.DoesNotExist:
+        return False, f"No remote node configured for {remote_author.node_url}"
+    
+    if not remote_node.enabled:
+        return False, f"Remote node {remote_node.display_name} is disabled"
+    
+    # Build the inbox URL
+    inbox_url = f"{remote_author.node_url.rstrip('/')}/api/authors/{remote_author.id}/inbox/"
+    
+    try:
+        response = requests.post(
+            inbox_url,
+            auth=(remote_node.username, remote_node.password),
+            headers={'Content-Type': 'application/json'},
+            json=activity_data,
+            timeout=10
+        )
+        
+        if response.status_code in [200, 201]:
+            return True, f"Successfully sent {activity_type} to {remote_author.author_name}"
+        else:
+            return False, f"Remote inbox returned {response.status_code}: {response.text[:100]}"
+    
+    except requests.exceptions.RequestException as e:
+        return False, f"Failed to reach remote inbox: {str(e)}"
+
+
+def push_entry_to_followers(post):
+    """
+    Push a newly created entry to all followers' inboxes.
+    Called after creating a POST or PUBLIC/FRIENDS entry.
+    """
+    import requests
+    from .serializers import PostSerializer, AuthorSerializer
+    
+    # Only push PUBLIC and FRIENDS entries
+    if post.visibility not in ['PUBLIC', 'FRIENDS']:
+        return
+    
+    # Get all accepted followers
+    followers = Following.objects.filter(
+        followee=post.author,
+        status='accepted'
+    ).select_related('follower')
+    
+    # Serialize the post
+    post_data = PostSerializer(post).data
+    
+    for following in followers:
+        follower = following.follower
+        
+        # For FRIENDS visibility, only send to actual friends (mutual follows)
+        if post.visibility == 'FRIENDS':
+            is_friend = Following.objects.filter(
+                follower=post.author,
+                followee=follower,
+                status='accepted'
+            ).exists()
+            if not is_friend:
+                continue
+        
+        # Push to remote author's inbox
+        success, message = _push_to_remote_inbox(follower, post_data, "entry")
+        if not success:
+            print(f"[Outbound] {message}")  # Log errors but don't fail the request
+
+
+def push_like_to_author(like):
+    """
+    Push a like to the entry/comment author's inbox.
+    """
+    from .serializers import LikeSerializer
+    
+    # Determine who should receive the like
+    if like.post:
+        recipient = like.post.author
+    elif like.comment:
+        recipient = like.comment.author
+    else:
+        return  # No recipient
+    
+    # Don't push to self
+    if recipient == like.author:
+        return
+    
+    # Serialize the like
+    like_data = LikeSerializer(like).data
+    
+    # Push to recipient's inbox
+    success, message = _push_to_remote_inbox(recipient, like_data, "like")
+    if not success:
+        print(f"[Outbound] {message}")
+
+
+def push_comment_to_author(comment):
+    """
+    Push a comment to the entry author's inbox.
+    """
+    from .serializers import CommentSerializer
+    
+    recipient = comment.post.author
+    
+    # Don't push to self
+    if recipient == comment.author:
+        return
+    
+    # Serialize the comment
+    comment_data = CommentSerializer(comment).data
+    
+    # Push to recipient's inbox
+    success, message = _push_to_remote_inbox(recipient, comment_data, "comment")
+    if not success:
+        print(f"[Outbound] {message}")
+
+
+def push_follow_to_author(following):
+    """
+    Push a follow request to the followee's inbox.
+    """
+    followee = following.followee
+    follower = following.follower
+    
+    # Build follow activity data
+    follow_data = {
+        "type": "follow",
+        "actor": {
+            "type": "author",
+            "id": follower.get_url(),
+            "displayName": follower.author_name,
+            "web": follower.get_web_url()
+        },
+        "object": {
+            "type": "author",
+            "id": followee.get_url(),
+            "displayName": followee.author_name,
+            "web": followee.get_web_url()
+        }
+    }
+    
+    # Push to followee's inbox
+    success, message = _push_to_remote_inbox(followee, follow_data, "follow")
+    if not success:
+        print(f"[Outbound] {message}")
 
 
 # ========== ADMIN API ENDPOINTS FOR NODE MANAGEMENT ==========

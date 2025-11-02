@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib import messages
 from django.utils.html import format_html
-from .models import Author, Post, Entry, Comment, Like, RemoteNode
+from .models import Author, Post, Entry, Comment, Like, RemoteNode, Inbox
 
 # Register your models here.
 
@@ -139,3 +139,35 @@ class RemoteNodeAdmin(admin.ModelAdmin):
     list_display = ['display_name', 'base_url', 'username', 'enabled', 'created_at']
     list_filter = ['enabled', 'created_at']
     search_fields = ['display_name', 'base_url', 'username']
+
+
+@admin.register(Inbox)
+class InboxAdmin(admin.ModelAdmin):
+    list_display = ['author', 'activity_type', 'get_activity_details', 'source_node', 'processed', 'received_at']
+    list_filter = ['activity_type', 'processed', 'source_node', 'received_at']
+    search_fields = ['author__author_name']
+    date_hierarchy = 'received_at'
+    readonly_fields = ['id', 'received_at']
+    
+    def get_activity_details(self, obj):
+        """Show what the activity relates to"""
+        if obj.related_post:
+            return format_html('<span style="color: blue;">📝 {}</span>', obj.related_post.title[:50])
+        elif obj.related_comment:
+            return format_html('<span style="color: green;">💬 {}</span>', obj.related_comment.comment[:50])
+        elif obj.related_like:
+            if obj.related_like.post:
+                return format_html('<span style="color: red;">❤️ Post: {}</span>', obj.related_like.post.title[:30])
+            elif obj.related_like.comment:
+                return format_html('<span style="color: red;">❤️ Comment</span>')
+        elif obj.related_follow:
+            return format_html('<span style="color: purple;">👤 {} → {}</span>', 
+                             obj.related_follow.follower.author_name, 
+                             obj.related_follow.followee.author_name)
+        return "-"
+    get_activity_details.short_description = 'Activity Details'
+    
+    def get_queryset(self, request):
+        """Optimize queries"""
+        qs = super().get_queryset(request)
+        return qs.select_related('author', 'source_node', 'related_post', 'related_comment', 'related_like', 'related_follow')
