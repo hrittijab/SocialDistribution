@@ -97,8 +97,23 @@ urlpatterns = [
     path('api/authors/<uuid:author_id>/inbox/', views.inbox_api, name='inbox-api'),
     
     # ========== ADMIN API ENDPOINTS ==========
+    # Author Management
     path('api/admin/authors/', views.AuthorAdminListView.as_view(), name='admin-authors-list'),
+    path('api/admin/authors/create/', views.AuthorAdminCreateView.as_view(), name='admin-authors-create'),
     path('api/admin/authors/<uuid:pk>/', views.AuthorAdminDetailView.as_view(), name='admin-authors-detail'),
+    path('api/admin/authors/<uuid:pk>/approve/', views.AuthorApproveView.as_view(), name='admin-authors-approve'),
+    path('api/admin/authors/<uuid:pk>/reject/', views.AuthorRejectView.as_view(), name='admin-authors-reject'),
     path('api/admin/authors/batch-approve/', views.AuthorBatchApproveView.as_view(), name='admin-authors-batch-approve'),
     path('api/admin/authors/batch-reject/', views.AuthorBatchRejectView.as_view(), name='admin-authors-batch-reject'),
+    
+    # Image Management
+    path('api/admin/images/', views.ImageAdminListView.as_view(), name='admin-images-list'),
+    path('api/admin/images/<uuid:pk>/', views.ImageAdminDetailView.as_view(), name='admin-images-detail'),
+    
+    # Remote Node Management
+    path('api/admin/nodes/', views.RemoteNodeListView.as_view(), name='admin-nodes-list'),
+    path('api/admin/nodes/<uuid:pk>/', views.RemoteNodeDetailView.as_view(), name='admin-nodes-detail'),
+    
+    # Node Statistics
+    path('api/admin/statistics/', views.NodeStatisticsView.as_view(), name='admin-statistics'),
 ]

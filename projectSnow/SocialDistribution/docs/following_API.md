@@ -138,7 +138,7 @@ GET /api/authors/3d2f4fbe-9c2a-4d89-a123-bdc9c4487bed/followers/ HTTP/1.1
 Not enabled by default.
 If enabled, response becomes {count, next, previous, results:[...]}.
 
-6. ## API endpoint to list authors someone is following
+# API endpoint to list authors someone is following
 **URL:** `/api/authors/<uuid:author_id>/following/`  
 **Method:** `GET`  
 **Authentication Required** 
@@ -184,3 +184,32 @@ Use /api/follow/unfollow/<id>/ to remove a follow/friend <br>
 Use /api/authors/<id>/followers/ to list followers <br>
 Use /api/authors/<id>/following/ to list who you follow  <br>
 Use accept/reject endpoints to manage requests <br>
+
+# Explanation of this user story: 
+As an author, my node will know about my followers, who I am following, and my friends, so that I don’t have to keep track of it myself.
+
+### This user story is implemented by the Following model and these API endpoints: <br>
+## api/follow/ <br>
+	Relevance to user story: Allows the node to create or delete following relationships, so the node knows who you follow
+## api/authors/<uuid:author_id>/followers/	<br>
+    Relevance to user story: Allows the node (and API clients) to list followers of an author
+## api/authors/<uuid:author_id>/following/	<br>
+    Relevance to user story: Allows the node to list who the author is following
+## follow/accept/<int:pk>/ <br>
+    Relevance to user story: Marks relationships as “accepted,” allowing the node to confirm following relationships
+## follow/reject/<int:pk>/	<br>   
+    Relevance to user story: Marks relationships as “rejected,” keeping the node’s records accurate
+## api/follow/unfollow/<int:pk>/	<br>
+    Relevance to user story: Updates the node when a following relationship is removed
+
+### Behavior
+When Author A follows Author B → a Following record is created with status="pending".
+
+When Author B accepts → status="accepted".
+
+If both A and B have accepted follows toward each other → friend=True.
+
+If A unfollows → the friendship is removed automatically.
+
+### Testing
+Testing is done in tests/test_following.py and validates that each of the "Following" user stories are implemented correctly

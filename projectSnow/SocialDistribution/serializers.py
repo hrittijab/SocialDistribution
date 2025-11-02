@@ -323,8 +323,85 @@ class AuthorApprovalSerializer(serializers.Serializer):
     """
     Simple serializer for approval operations.
     """
-    is_approved = serializers.BooleanField()
+    author_ids = serializers.ListField(
+        child=serializers.UUIDField(),
+        help_text="List of author UUIDs to approve/reject"
+    )
+
+
+class UploadedImageSerializer(serializers.ModelSerializer):
+    """
+    Serializer for uploaded images (admin and user access).
+    """
+    url = serializers.SerializerMethodField()
+    absolute_url = serializers.SerializerMethodField()
+    markdown_reference = serializers.SerializerMethodField()
+    author_name = serializers.SerializerMethodField()
     
-    def validate_is_approved(self, value):
-        """Validate the approval value"""
-        return value
+    class Meta:
+        from .models import UploadedImage
+        model = UploadedImage
+        fields = ['id', 'image', 'original_filename', 'uploaded_at', 'file_size', 
+                 'author', 'author_name', 'url', 'absolute_url', 'markdown_reference']
+        read_only_fields = ['id', 'uploaded_at', 'file_size']
+    
+    def get_url(self, obj):
+        """Get relative URL for the image"""
+        if obj.image:
+            return f"/img/{obj.image.name}"
+        return None
+    
+    def get_absolute_url(self, obj):
+        """Get absolute URL for the image"""
+        if obj.image:
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(obj.image.url)
+        return None
+    
+    def get_markdown_reference(self, obj):
+        """Get markdown reference for using the image"""
+        return obj.get_markdown_reference()
+    
+    def get_author_name(self, obj):
+        """Get author name or 'Admin'"""
+        if obj.author:
+            return obj.author.author_name
+        return "Admin"
+
+
+class RemoteNodeSerializer(serializers.ModelSerializer):
+    """
+    Serializer for remote node management.
+    """
+    password = serializers.CharField(write_only=True, required=False, 
+                                     help_text="Password (write-only, never returned)")
+    
+    class Meta:
+        from .models import RemoteNode
+        model = RemoteNode
+        fields = ['id', 'display_name', 'base_url', 'username', 'password', 
+                 'enabled', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
+    
+    def to_representation(self, instance):
+        """Don't return password in response"""
+        data = super().to_representation(instance)
+        if 'password' in data:
+            del data['password']
+        return data
+
+
+class NodeStatisticsSerializer(serializers.Serializer):
+    """
+    Serializer for node statistics.
+    """
+    total_authors = serializers.IntegerField()
+    approved_authors = serializers.IntegerField()
+    pending_authors = serializers.IntegerField()
+    total_posts = serializers.IntegerField()
+    total_comments = serializers.IntegerField()
+    total_likes = serializers.IntegerField()
+    total_uploaded_images = serializers.IntegerField()
+    remote_nodes_count = serializers.IntegerField()
+    enabled_remote_nodes = serializers.IntegerField()
