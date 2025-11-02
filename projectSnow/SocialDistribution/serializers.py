@@ -33,28 +33,28 @@ class PostSerializer(serializers.ModelSerializer):
         fields = ['id', 'title', 'description', 'content', 'content_type', 'visibility', 'image', 'rendered_content']
 
     def get_rendered_content(self, obj):
-        return obj.render_content()
+        return obj.render_content
 
     def to_representation(self, instance):
-        comments_list = instance.comments.all().order_by('-published')[:5]
+        comments_list = instance.comments.filter(is_deleted=False).order_by('-published')[:5]
         comments_data = {
             "type": "comments",
             "id": f"{instance.get_url()}/comments",
             "web": f"{instance.get_web_url()}",
             "page_number": 1,
             "size": 5,
-            "count": instance.comments.count(),
+            "count": instance.comments.filter(is_deleted=False).count(),
             "src": CommentSerializer(comments_list, many=True).data if comments_list else []
         }
         
-        likes_list = instance.likes.all().order_by('-published')[:5]
+        likes_list = instance.likes.filter(is_deleted=False).order_by('-published')[:5]
         likes_data = {
             "type": "likes",
             "id": f"{instance.get_url()}/likes",
             "web": f"{instance.get_web_url()}",
             "page_number": 1,
             "size": 50,
-            "count": instance.likes.count(),
+            "count": instance.likes.filter(is_deleted=False).count(),
             "src": LikeSerializer(likes_list, many=True).data if likes_list else []
         }
         
@@ -76,7 +76,7 @@ class PostSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         """Create and return a new post, converting markdown if needed"""
         post = Post.objects.create(**validated_data)
-        post.rendered_content = post.render_content()
+        post.rendered_content = post.render_content
 
         return post
         
@@ -193,14 +193,14 @@ class CommentSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'published']
     
     def to_representation(self, instance):
-        likes_list = instance.likes.all()[:5]
+        likes_list = instance.likes.filter(is_deleted=False)[:5]
         comment_likes = {
             "type": "likes",
             "id": f"{instance.get_url()}/likes",
             "web": f"{instance.get_web_url()}/likes",
             "page_number": 1,
             "size": 50,
-            "count": instance.likes.count(),
+            "count": instance.likes.filter(is_deleted=False).count(),
             "src": LikeSerializer(likes_list, many=True).data
         }
         
@@ -342,3 +342,49 @@ class AuthorWriteSerializer(serializers.ModelSerializer):
 
         return instance
     
+
+
+class AuthorAdminSerializer(serializers.ModelSerializer):
+    """
+    Serializer for admin operations on authors.
+    Includes approval status and extended fields.
+    """
+    class Meta:
+        model = Author
+        fields = '__all__'
+        read_only_fields = ['id', 'created_at', 'updated_at']
+    
+    def to_representation(self, instance):
+        """Custom representation for admin API"""
+        data = {
+            'id': str(instance.id),
+            'author_name': instance.author_name,
+            'node_url': instance.node_url,
+            'github': instance.github or '',
+            'profile_image': instance.profile_image or '',
+            'description': instance.description or '',
+            'is_approved': instance.is_approved,
+            'created_at': instance.created_at.isoformat() if instance.created_at else None,
+            'updated_at': instance.updated_at.isoformat() if instance.updated_at else None,
+        }
+        
+        if instance.user:
+            data['user'] = {
+                'username': instance.user.username,
+                'email': instance.user.email
+            }
+        else:
+            data['user'] = None
+            
+        return data
+
+
+class AuthorApprovalSerializer(serializers.Serializer):
+    """
+    Simple serializer for approval operations.
+    """
+    is_approved = serializers.BooleanField()
+    
+    def validate_is_approved(self, value):
+        """Validate the approval value"""
+        return value

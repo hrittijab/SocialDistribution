@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 from pathlib import Path
+import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -38,7 +39,6 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
-    'corsheaders',
     'SocialDistribution',
 ]
 
@@ -76,12 +76,18 @@ WSGI_APPLICATION = 'projectSnow.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
+# Use SQLite for local development by default
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
     }
 }
+
+# Use Postgres on Heroku (DATABASE_URL is set by Heroku)
+if 'DATABASE_URL' in os.environ:
+    import dj_database_url
+    DATABASES['default'] = dj_database_url.config(conn_max_age=600, conn_health_checks=True)
 
 
 # Password validation
@@ -132,3 +138,18 @@ LOGIN_REDIRECT_URL = '/stream/'
 LOGOUT_REDIRECT_URL = '/'
 
 ANONYMOUS_USER_REDIRECT = '/'
+
+# Security Settings - Prevent XSS by restricting CORS
+# Note: UI only communicates with same-origin web server
+# Remote nodes use Basic Auth (not browser-based) so CORS is not needed
+# CORS headers package is installed but not configured to deny all cross-origin requests
+
+# Django REST Framework settings
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.SessionAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+}

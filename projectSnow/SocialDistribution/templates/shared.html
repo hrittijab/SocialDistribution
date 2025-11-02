@@ -44,7 +44,7 @@
       {% if post.content %}
         <div style="color: var(--text-color); line-height: 1.6; text-align: left;">
           {% if post.content_type == "text/markdown" or post.content_type == "text/html" %}
-            {{ post.content|safe }}
+            {{ post.render_content|safe }}
           {% else %}
             {{ post.content }}
           {% endif %}
