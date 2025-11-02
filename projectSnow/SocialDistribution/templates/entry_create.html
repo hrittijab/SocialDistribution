@@ -128,6 +128,68 @@ The following written with completion assistance from Anysphere, Cursor: check t
         padding-right: 2.5rem;
         cursor: pointer;
     }
+    
+    .markdown-toolbar {
+        display: none;
+        background: var(--pastel-bg);
+        border: 1px solid var(--pastel-border);
+        border-bottom: none;
+        border-radius: 8px 8px 0 0;
+        padding: 0.5rem;
+        margin-bottom: 0;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+    }
+    
+    .markdown-toolbar.visible {
+        display: flex;
+    }
+    
+    .markdown-btn {
+        background: white;
+        border: 1px solid var(--pastel-border);
+        border-radius: 4px;
+        padding: 0.4rem 0.6rem;
+        cursor: pointer;
+        font-size: 0.875rem;
+        color: var(--text-primary);
+        transition: all 0.2s ease;
+        font-family: 'Georgia', serif;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+    }
+    
+    .markdown-btn:hover {
+        background: var(--warm-tan);
+        border-color: var(--primary);
+    }
+    
+    .markdown-btn.active {
+        background: var(--primary);
+        color: white;
+        border-color: var(--primary);
+    }
+    
+    .markdown-btn-group {
+        display: flex;
+        gap: 0.25rem;
+        border-right: 1px solid var(--pastel-border);
+        padding-right: 0.5rem;
+        margin-right: 0.5rem;
+    }
+    
+    .markdown-btn-group:last-child {
+        border-right: none;
+        margin-right: 0;
+        padding-right: 0;
+    }
+    
+    .form-input-wrapper.toolbar-visible .form-textarea {
+        border-top-left-radius: 0;
+        border-top-right-radius: 0;
+        border-top: none;
+    }
 </style>
 
 <div style="max-width: 700px; margin: 2rem auto;">
@@ -149,6 +211,51 @@ The following written with completion assistance from Anysphere, Cursor: check t
                 <div class="form-group">
                     <label class="form-label" for="content">Content</label>
                     <div class="form-input-wrapper">
+                        <div id="markdownToolbar" class="markdown-toolbar">
+                            <div class="markdown-btn-group">
+                                <button type="button" class="markdown-btn" data-action="bold" title="Bold">
+                                    <strong>B</strong>
+                                </button>
+                                <button type="button" class="markdown-btn" data-action="italic" title="Italic">
+                                    <em>I</em>
+                                </button>
+                                <button type="button" class="markdown-btn" data-action="code" title="Inline Code">
+                                    &lt;/&gt;
+                                </button>
+                            </div>
+                            <div class="markdown-btn-group">
+                                <button type="button" class="markdown-btn" data-action="link" title="Link">
+                                    link
+                                </button>
+                                <button type="button" class="markdown-btn" data-action="image" title="Image">
+                                    image
+                                </button>
+                            </div>
+                            <div class="markdown-btn-group">
+                                <button type="button" class="markdown-btn" data-action="heading" title="Heading">
+                                    #
+                                </button>
+                                <button type="button" class="markdown-btn" data-action="codeblock" title="Code Block">
+                                    ```
+                                </button>
+                            </div>
+                            <div class="markdown-btn-group">
+                                <button type="button" class="markdown-btn" data-action="list" title="Unordered List">
+                                    •
+                                </button>
+                                <button type="button" class="markdown-btn" data-action="numbered-list" title="Numbered List">
+                                    1.
+                                </button>
+                            </div>
+                            <div class="markdown-btn-group">
+                                <button type="button" class="markdown-btn" data-action="quote" title="Quote">
+                                    &gt;
+                                </button>
+                                <button type="button" class="markdown-btn" data-action="hr" title="Horizontal Rule">
+                                    ───
+                                </button>
+                            </div>
+                        </div>
                         <textarea id="content" name="content" class="form-input form-textarea" placeholder="Share your thoughts..." required></textarea>
                         <div class="form-help-text">
                             Supports CommonMark formatting: <strong>bold</strong>, <em>italic</em>, [links](url)
@@ -201,6 +308,111 @@ The following written with completion assistance from Anysphere, Cursor: check t
 </div>
 
 <script>
+// Markdown toolbar functionality
+const contentTextarea = document.getElementById('content');
+const contentTypeSelect = document.getElementById('content_type');
+const markdownToolbar = document.getElementById('markdownToolbar');
+
+// Show/hide toolbar based on content type
+function toggleMarkdownToolbar() {
+  const formWrapper = markdownToolbar.parentElement; // Get the form-input-wrapper containing the toolbar
+  if (contentTypeSelect.value === 'text/markdown') {
+    markdownToolbar.classList.add('visible');
+    if (formWrapper) formWrapper.classList.add('toolbar-visible');
+  } else {
+    markdownToolbar.classList.remove('visible');
+    if (formWrapper) formWrapper.classList.remove('toolbar-visible');
+  }
+}
+
+// Initialize toolbar visibility
+toggleMarkdownToolbar();
+contentTypeSelect.addEventListener('change', toggleMarkdownToolbar);
+
+// Insert text at cursor position
+function insertText(text, wrapSelected = false) {
+  const textarea = contentTextarea;
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  const selectedText = textarea.value.substring(start, end);
+  const beforeText = textarea.value.substring(0, start);
+  const afterText = textarea.value.substring(end);
+  
+  let newText;
+  let cursorPosition;
+  
+  if (wrapSelected && selectedText) {
+    // If text is selected, wrap it
+    newText = text.replace('{text}', selectedText);
+    // Place cursor at the end of wrapped text
+    cursorPosition = start + newText.length;
+  } else {
+    // Insert at cursor position
+    newText = text.replace('{text}', selectedText);
+    // Place cursor after the inserted text (or at placeholder position)
+    if (text.includes('{text}')) {
+      // Find where {text} was and place cursor there
+      const placeholderPos = text.indexOf('{text}');
+      cursorPosition = start + placeholderPos + (selectedText ? selectedText.length : 0);
+    } else {
+      cursorPosition = start + newText.length;
+    }
+  }
+  
+  textarea.value = beforeText + newText + afterText;
+  textarea.setSelectionRange(cursorPosition, cursorPosition);
+  textarea.focus();
+}
+
+// Markdown formatting actions
+const markdownActions = {
+  bold: () => insertText('**{text}**', true),
+  italic: () => insertText('*{text}*', true),
+  code: () => insertText('`{text}`', true),
+  link: () => {
+    const selectedText = contentTextarea.value.substring(
+      contentTextarea.selectionStart, 
+      contentTextarea.selectionEnd
+    ) || 'link text';
+    const url = prompt('Enter URL:', 'https://');
+    if (url) {
+      insertText(`[${selectedText}](${url})`);
+    }
+  },
+  image: () => {
+    const alt = prompt('Enter image alt text:', 'image');
+    if (alt !== null) {
+      const url = prompt('Enter image URL:', '/img/post_img/');
+      if (url !== null) {
+        insertText(`![${alt}](${url})`);
+      }
+    }
+  },
+  heading: () => {
+    const level = prompt('Heading level (1-6):', '1');
+    if (level && level >= 1 && level <= 6) {
+      const hash = '#'.repeat(parseInt(level));
+      insertText(`${hash} {text}`);
+    }
+  },
+  codeblock: () => insertText('```\n{text}\n```', true),
+  list: () => insertText('- {text}'),
+  'numbered-list': () => insertText('1. {text}'),
+  quote: () => insertText('> {text}'),
+  hr: () => insertText('\n---\n'),
+};
+
+// Attach event listeners to toolbar buttons
+markdownToolbar.querySelectorAll('.markdown-btn').forEach(btn => {
+  btn.addEventListener('click', function(e) {
+    e.preventDefault();
+    const action = this.getAttribute('data-action');
+    if (markdownActions[action]) {
+      markdownActions[action]();
+    }
+  });
+});
+
 // Update file status when file is selected
 document.getElementById('image').addEventListener('change', function(e) {
   const fileStatus = document.getElementById('fileStatus');

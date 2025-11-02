@@ -23,8 +23,11 @@ from rest_framework import generics, permissions, status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from django.http import JsonResponse
-from .models import Author, Post, Comment, Like, Following, Inbox, RemoteNode
-from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, LikeSerializer, FollowingSerializer, CommentsSerializer, LikesSerializer, AuthorWriteSerializer, AuthorAdminSerializer, AuthorApprovalSerializer
+from .models import Author, Post, Comment, Like, Following, Inbox, RemoteNode, UploadedImage
+from .serializers import (AuthorSerializer, PostSerializer, EntrySerializer, CommentSerializer, 
+                          LikeSerializer, FollowingSerializer, CommentsSerializer, LikesSerializer, 
+                          AuthorWriteSerializer, AuthorAdminSerializer, AuthorApprovalSerializer,
+                          UploadedImageSerializer, RemoteNodeSerializer, NodeStatisticsSerializer)
 from .visibility_utils import get_visible_entries, can_access_post_comments_likes
 from django.core.exceptions import ObjectDoesNotExist
 import uuid
@@ -2314,5 +2317,254 @@ class AuthorBatchRejectView(generics.CreateAPIView):
             }, status=status.HTTP_200_OK)
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class AuthorAdminCreateView(generics.CreateAPIView):
+    """
+    POST /api/admin/authors/create/
+    Create a new author (admin only).
+    Optionally creates associated User account.
+    
+    Requires admin (superuser) authentication.
+    """
+    serializer_class = AuthorAdminSerializer
+    permission_classes = [permissions.IsAdminUser]
+    
+    def create(self, request, *args, **kwargs):
+        data = request.data.copy()
+        
+        # Create User if username and password provided
+        user = None
+        if 'username' in data and 'password' in data:
+            username = data.pop('username')
+            password = data.pop('password')
+            email = data.pop('email', '')
+            
+            if User.objects.filter(username=username).exists():
+                return Response(
+                    {'error': f'User with username "{username}" already exists'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            
+            user = User.objects.create_user(
+                username=username,
+                email=email,
+                password=password
+            )
+            data['user'] = user.id
+        
+        serializer = self.get_serializer(data=data)
+        serializer.is_valid(raise_exception=True)
+        author = serializer.save()
+        
+        return Response(
+            AuthorAdminSerializer(author).data,
+            status=status.HTTP_201_CREATED
+        )
+
+
+class AuthorApproveView(generics.UpdateAPIView):
+    """
+    PATCH /api/admin/authors/{id}/approve/
+    Approve a single author.
+    
+    Requires admin (superuser) authentication.
+    """
+    serializer_class = AuthorAdminSerializer
+    permission_classes = [permissions.IsAdminUser]
+    
+    def get_queryset(self):
+        return Author.objects.all()
+    
+    def update(self, request, *args, **kwargs):
+        author = self.get_object()
+        author.is_approved = True
+        author.save()
+        
+        return Response(
+            AuthorAdminSerializer(author).data,
+            status=status.HTTP_200_OK
+        )
+
+
+class AuthorRejectView(generics.UpdateAPIView):
+    """
+    PATCH /api/admin/authors/{id}/reject/
+    Reject (unapprove) a single author.
+    
+    Requires admin (superuser) authentication.
+    """
+    serializer_class = AuthorAdminSerializer
+    permission_classes = [permissions.IsAdminUser]
+    
+    def get_queryset(self):
+        return Author.objects.all()
+    
+    def update(self, request, *args, **kwargs):
+        author = self.get_object()
+        author.is_approved = False
+        author.save()
+        
+        return Response(
+            AuthorAdminSerializer(author).data,
+            status=status.HTTP_200_OK
+        )
+
+
+# ========== IMAGE MANAGEMENT API ==========
+
+class ImageAdminListView(generics.ListCreateAPIView):
+    """
+    GET /api/admin/images/
+    List all uploaded images on the node.
+    
+    POST /api/admin/images/
+    Upload a new image for node hosting (multipart/form-data).
+    
+    Requires admin (superuser) authentication.
+    """
+    serializer_class = UploadedImageSerializer
+    permission_classes = [permissions.IsAdminUser]
+    
+    def get_queryset(self):
+        queryset = UploadedImage.objects.all().select_related('author')
+        
+        # Filter by author if provided
+        author_id = self.request.query_params.get('author_id', None)
+        if author_id:
+            queryset = queryset.filter(author_id=author_id)
+        
+        return queryset.order_by('-uploaded_at')
+    
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context['request'] = self.request
+        return context
+    
+    def create(self, request, *args, **kwargs):
+        """Handle image upload"""
+        if 'image' not in request.FILES:
+            return Response(
+                {'error': 'No image file provided'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        image_file = request.FILES['image']
+        
+        # Validate file size (max 10MB)
+        if image_file.size > 10 * 1024 * 1024:
+            return Response(
+                {'error': 'Image file too large. Maximum size is 10MB'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Validate file type
+        allowed_types = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+        if image_file.content_type not in allowed_types:
+            return Response(
+                {'error': f'Invalid file type. Allowed types: {", ".join(allowed_types)}'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Create UploadedImage
+        uploaded_image = UploadedImage.objects.create(
+            image=image_file,
+            original_filename=image_file.name,
+            file_size=image_file.size,
+            author_id=request.data.get('author_id')  # Optional, can be None for admin uploads
+        )
+        
+        serializer = UploadedImageSerializer(uploaded_image, context={'request': request})
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class ImageAdminDetailView(generics.RetrieveDestroyAPIView):
+    """
+    GET /api/admin/images/{id}/
+    Get image details.
+    
+    DELETE /api/admin/images/{id}/
+    Delete an uploaded image.
+    
+    Requires admin (superuser) authentication.
+    """
+    serializer_class = UploadedImageSerializer
+    permission_classes = [permissions.IsAdminUser]
+    queryset = UploadedImage.objects.all()
+    
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context['request'] = self.request
+        return context
+
+
+# ========== REMOTE NODE MANAGEMENT API ==========
+
+class RemoteNodeListView(generics.ListCreateAPIView):
+    """
+    GET /api/admin/nodes/
+    List all configured remote nodes.
+    
+    POST /api/admin/nodes/
+    Create a new remote node configuration.
+    
+    Requires admin (superuser) authentication.
+    """
+    serializer_class = RemoteNodeSerializer
+    permission_classes = [permissions.IsAdminUser]
+    queryset = RemoteNode.objects.all()
+
+
+class RemoteNodeDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """
+    GET /api/admin/nodes/{id}/
+    Get remote node details.
+    
+    PUT /api/admin/nodes/{id}/
+    PATCH /api/admin/nodes/{id}/
+    Update remote node configuration.
+    
+    DELETE /api/admin/nodes/{id}/
+    Delete remote node configuration.
+    
+    Requires admin (superuser) authentication.
+    """
+    serializer_class = RemoteNodeSerializer
+    permission_classes = [permissions.IsAdminUser]
+    queryset = RemoteNode.objects.all()
+
+
+# ========== NODE STATISTICS API ==========
+
+class NodeStatisticsView(generics.RetrieveAPIView):
+    """
+    GET /api/admin/statistics/
+    Get node statistics and management information.
+    
+    Returns:
+    - Total authors, approved authors, pending authors
+    - Total posts, comments, likes
+    - Total uploaded images
+    - Remote nodes count and status
+    
+    Requires admin (superuser) authentication.
+    """
+    permission_classes = [permissions.IsAdminUser]
+    
+    def get(self, request, *args, **kwargs):
+        stats = {
+            'total_authors': Author.objects.count(),
+            'approved_authors': Author.objects.filter(is_approved=True).count(),
+            'pending_authors': Author.objects.filter(is_approved=False).count(),
+            'total_posts': Post.objects.count(),
+            'total_comments': Comment.objects.count(),
+            'total_likes': Like.objects.count(),
+            'total_uploaded_images': UploadedImage.objects.count(),
+            'remote_nodes_count': RemoteNode.objects.count(),
+            'enabled_remote_nodes': RemoteNode.objects.filter(enabled=True).count(),
+        }
+        
+        serializer = NodeStatisticsSerializer(stats)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
         
