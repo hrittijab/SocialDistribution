@@ -111,10 +111,22 @@ class Post(models.Model):
             html = renderer.render(ast)
 
             # Convert relative img src URLs to absolute MEDIA URLs
-            # Only convert relative URLs (not http/https/data URLs)
+            # Only convert relative paths (not absolute paths starting with /, http/https/data URLs)
+            # Paths starting with /img/ are already correct and should not be converted
+            def convert_img_url(match):
+                url = match.group(1)
+                # Don't convert if it's already an absolute path starting with /img/
+                if url.startswith('/img/'):
+                    return match.group(0)  # Keep as is
+                # Don't convert absolute paths or external URLs
+                if url.startswith('/') or url.startswith('http://') or url.startswith('https://') or url.startswith('data:'):
+                    return match.group(0)  # Keep as is
+                # Convert relative paths to absolute MEDIA URLs
+                return rf'<img src="/img/{url}"'
+            
             html = re.sub(
-                r'<img src="(?!https?:|data:)([^"]+)"',
-                rf'<img src="/{self._meta.model._meta.app_label}/{self.author.node_url}/img/\1"',
+                r'<img src="([^"]+)"',
+                convert_img_url,
                 html
             )
             
@@ -124,11 +136,23 @@ class Post(models.Model):
                 tags=['p', 'br', 'strong', 'em', 'ul', 'ol', 'li', 'a', 'code', 'pre', 'blockquote', 'h1', 'h2', 'h3', 'img'],
                 attributes={
                     'a': ['href', 'title'],
-                    'img': ['src', 'alt', 'title']
+                    'img': ['src', 'alt', 'title', 'style']
                     },
                 protocols=['http', 'https', 'data'], #allow linked and base64 images
                 strip=True
             )
+            
+            # Add style to all img tags to limit size and prevent overflow
+            # Remove any existing style attribute first, then add our responsive styles
+            def add_img_style(match):
+                img_tag = match.group(0)
+                # Remove existing style attribute if present
+                img_tag = re.sub(r'\s+style=["\'][^"\']*["\']', '', img_tag)
+                # Add our responsive style before the closing >
+                return img_tag.replace('>', ' style="max-width: 100%; max-height: 600px; width: auto; height: auto; object-fit: contain; border-radius: 8px; display: block; margin: 1rem auto;">')
+            
+            html = re.sub(r'<img[^>]+>', add_img_style, html)
+            
             return html
         
         elif self.content_type == 'text/plain':
@@ -363,3 +387,45 @@ class Inbox(models.Model):
         elif self.related_follow:
             return self.related_follow
         return None
+
+
+class UploadedImage(models.Model):
+    """
+    Image Model:
+    Manages images uploaded to the node for use in CommonMark content.
+    
+    - Stores images with unique UUID-based filenames
+    - Tracks uploader (author) for ownership and admin management
+    - Images are accessible via /img/post_img/{filename}
+    - Administrators can manage all uploaded images
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    author = models.ForeignKey('Author', on_delete=models.CASCADE, related_name='uploaded_images', 
+                              null=True, blank=True, help_text="Author who uploaded this image (null if uploaded by admin)")
+    image = models.ImageField(upload_to="post_img", help_text="Image file for use in CommonMark content")
+    original_filename = models.CharField(max_length=255, blank=True, help_text="Original filename when uploaded")
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    file_size = models.IntegerField(blank=True, null=True, help_text="File size in bytes")
+    
+    class Meta:
+        ordering = ["-uploaded_at"]
+        verbose_name = "Uploaded Image"
+        verbose_name_plural = "Uploaded Images"
+    
+    def __str__(self):
+        return f"{self.original_filename or self.image.name} ({self.get_file_size_display()})"
+    
+    def get_file_size_display(self):
+        """Returns human-readable file size"""
+        if not self.file_size:
+            return "Unknown"
+        size = float(self.file_size)
+        for unit in ['B', 'KB', 'MB', 'GB']:
+            if size < 1024.0:
+                return f"{size:.1f} {unit}"
+            size /= 1024.0
+        return f"{size:.1f} TB"
+    
+    def get_markdown_reference(self):
+        """Returns markdown syntax for using this image"""
+        return f"![{self.original_filename or 'image'}](/img/{self.image.name})"

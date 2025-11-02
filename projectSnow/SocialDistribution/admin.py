@@ -1,17 +1,26 @@
 from django.contrib import admin
 from django.contrib import messages
 from django.utils.html import format_html
-from .models import Author, Post, Entry, Comment, Like, RemoteNode, Inbox
+from django.urls import reverse
+from .models import Author, Post, Entry, Comment, Like, RemoteNode, Inbox, UploadedImage
 
 # Register your models here.
 
 @admin.register(Author)
 class AuthorAdmin(admin.ModelAdmin):
-    list_display = ['author_name', 'get_username', 'get_email', 'is_approved', 'status_badge', 'node_url', 'created_at']
+    """
+    Author Admin for Node Management
+    
+    Administrators can:
+    - Add new authors (create new user accounts)
+    - Modify existing authors (update information, approve/reject)
+    - Delete authors (remove unwanted users or fix issues)
+    """
+    list_display = ['author_name', 'get_username', 'get_email', 'is_approved', 'status_badge', 'get_posts_count', 'node_url', 'created_at']
     search_fields = ['author_name', 'user__username', 'user__email']
     list_filter = ['is_approved', 'node_url', 'created_at']
-    actions = ['approve_authors', 'reject_authors']
-    readonly_fields = ['id', 'created_at', 'updated_at']
+    actions = ['approve_authors', 'reject_authors', 'delete_authors']
+    readonly_fields = ['id', 'created_at', 'updated_at', 'get_posts_count', 'get_comments_count']
     fieldsets = (
         ('Basic Information', {
             'fields': ('id', 'author_name', 'user', 'node_url')
@@ -23,7 +32,33 @@ class AuthorAdmin(admin.ModelAdmin):
             'fields': ('is_approved', 'created_at', 'updated_at'),
             'description': 'Manage author account approval status. Only approved authors can log in and use the node.'
         }),
+        ('Statistics', {
+            'fields': ('get_posts_count', 'get_comments_count'),
+            'classes': ('collapse',)
+        }),
     )
+    
+    def get_posts_count(self, obj):
+        """Display number of posts by this author"""
+        if obj.id:
+            count = obj.posts.count()
+            if count > 0:
+                url = reverse('admin:SocialDistribution_post_changelist')
+                return format_html('<a href="{}?author__id__exact={}">{} posts</a>', url, obj.id, count)
+            return "0 posts"
+        return "-"
+    get_posts_count.short_description = 'Posts'
+    
+    def get_comments_count(self, obj):
+        """Display number of comments by this author"""
+        if obj.id:
+            count = obj.comments.count()
+            if count > 0:
+                url = reverse('admin:SocialDistribution_comment_changelist')
+                return format_html('<a href="{}?author__id__exact={}">{} comments</a>', url, obj.id, count)
+            return "0 comments"
+        return "-"
+    get_comments_count.short_description = 'Comments'
     
     def get_username(self, obj):
         return obj.user.username if obj.user else "Remote Author"
@@ -60,10 +95,27 @@ class AuthorAdmin(admin.ModelAdmin):
         )
     reject_authors.short_description = 'Reject selected authors'
     
+    def delete_authors(self, request, queryset):
+        """Batch delete authors (use with caution)"""
+        count = 0
+        for author in queryset:
+            # Delete associated user if exists (cascade will handle author deletion)
+            if author.user:
+                author.user.delete()
+            else:
+                author.delete()
+            count += 1
+        self.message_user(
+            request,
+            f'Successfully deleted {count} author(s).',
+            messages.SUCCESS
+        )
+    delete_authors.short_description = 'Delete selected authors (permanent)'
+    
     def get_queryset(self, request):
         """Optimize query performance"""
         qs = super().get_queryset(request)
-        return qs.select_related('user')
+        return qs.select_related('user').prefetch_related('posts', 'comments')
 
 
 @admin.register(Post)
@@ -171,3 +223,95 @@ class InboxAdmin(admin.ModelAdmin):
         """Optimize queries"""
         qs = super().get_queryset(request)
         return qs.select_related('author', 'source_node', 'related_post', 'related_comment', 'related_like', 'related_follow')
+
+
+@admin.register(UploadedImage)
+class UploadedImageAdmin(admin.ModelAdmin):
+    """
+    Image Admin for Node Management
+    
+    Administrators can:
+    - View all uploaded images on the node
+    - Upload new images for CommonMark content
+    - Delete unwanted or problematic images
+    - See which author uploaded each image
+    - Get markdown reference for using images in CommonMark
+    """
+    list_display = ['get_thumbnail', 'original_filename', 'get_author_name', 'get_file_size', 'get_markdown_preview', 'uploaded_at']
+    list_filter = ['uploaded_at', 'author']
+    search_fields = ['original_filename', 'author__author_name', 'image']
+    readonly_fields = ['id', 'uploaded_at', 'get_image_preview', 'get_markdown_reference_display']
+    fieldsets = (
+        ('Image Information', {
+            'fields': ('id', 'image', 'original_filename', 'author', 'file_size', 'uploaded_at')
+        }),
+        ('Preview & Usage', {
+            'fields': ('get_image_preview', 'get_markdown_reference_display'),
+            'classes': ('collapse',)
+        }),
+    )
+    
+    def get_thumbnail(self, obj):
+        """Display thumbnail of the image"""
+        if obj.image:
+            return format_html(
+                '<img src="{}" style="max-width: 100px; max-height: 100px; object-fit: contain;" />',
+                obj.image.url
+            )
+        return "-"
+    get_thumbnail.short_description = 'Thumbnail'
+    
+    def get_author_name(self, obj):
+        """Display author name or 'Admin' if uploaded by admin"""
+        if obj.author:
+            url = reverse('admin:SocialDistribution_author_change', args=[obj.author.id])
+            return format_html('<a href="{}">{}</a>', url, obj.author.author_name)
+        return format_html('<span style="color: #888;">Admin</span>')
+    get_author_name.short_description = 'Uploaded By'
+    
+    def get_file_size(self, obj):
+        """Display file size"""
+        return obj.get_file_size_display()
+    get_file_size.short_description = 'File Size'
+    
+    def get_markdown_preview(self, obj):
+        """Show markdown reference in list view"""
+        markdown_ref = obj.get_markdown_reference()
+        return format_html('<code style="font-size: 0.85em;">{}</code>', markdown_ref)
+    get_markdown_preview.short_description = 'Markdown Reference'
+    
+    def get_image_preview(self, obj):
+        """Display full preview of the image in detail view"""
+        if obj.image:
+            return format_html(
+                '<img src="{}" style="max-width: 500px; max-height: 500px; object-fit: contain; border: 1px solid #ddd; padding: 10px; border-radius: 4px;" />',
+                obj.image.url
+            )
+        return "No image"
+    get_image_preview.short_description = 'Image Preview'
+    
+    def get_markdown_reference_display(self, obj):
+        """Display markdown syntax for using this image"""
+        if obj.image:
+            markdown_ref = obj.get_markdown_reference()
+            return format_html(
+                '<code style="font-size: 1em; padding: 10px; background: #f5f5f5; display: block; border-radius: 4px;">{}</code>'
+                '<p style="margin-top: 10px; color: #666;">Copy and paste this into your CommonMark content to use this image.</p>',
+                markdown_ref
+            )
+        return "-"
+    get_markdown_reference_display.short_description = 'Markdown Reference'
+    
+    def save_model(self, request, obj, form, change):
+        """Save model and set file size if not already set"""
+        if not change and obj.image:  # New upload
+            obj.image.seek(0)  # Reset file pointer
+            obj.file_size = obj.image.size
+            if not obj.original_filename:
+                obj.original_filename = obj.image.name.split('/')[-1]
+        super().save_model(request, obj, form, change)
+    
+    def get_queryset(self, request):
+        """Optimize query performance"""
+        qs = super().get_queryset(request)
+        return qs.select_related('author')
