@@ -283,6 +283,12 @@ class AuthorWriteSerializer(serializers.ModelSerializer):
             "description": {"required": False, "allow_null": True, "allow_blank": True},
         }
         
+    def validate(self, data):
+        for f in ["github", "profile_image", "description"]:
+            if f in data and data[f] == "":
+                data[f] = None
+        return data
+        
     def update(self, instance, validated_data):
         
         old_github = instance.github or ""
@@ -321,7 +327,6 @@ class AuthorWriteSerializer(serializers.ModelSerializer):
 
         new_github = validated_data.get("github", instance.github)
         added_or_changed = got_github_field and new_github and (new_github != old_github)
-
 
         for k, v in validated_data.items():
             setattr(instance, k, v)

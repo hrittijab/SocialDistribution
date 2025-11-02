@@ -111,138 +111,65 @@ Responses taken from ChatGPT: check that the front end is talking to the apis an
     </div>
 </div>
 
-{% comment %} <script>
-function getCookie(name){
-  let v=null;
-  if(document.cookie){
-    for(const c of document.cookie.split(';')){
-      const t=c.trim();
-      if(t.startsWith(name+'=')){ v=decodeURIComponent(t.slice(name.length+1)); break; }
-    }
-  }
-  return v;
-}
-
-document.getElementById('editProfileForm').addEventListener('submit', async function(e){
-  e.preventDefault();
-
-  const saveBtn = document.getElementById('saveBtn');
-  saveBtn.disabled = true;
-  saveBtn.textContent = 'Saving...';
-
-  try {
-
-    const body = {};
-    const name = document.getElementById('author_name').value.trim();
-    const gh   = document.getElementById('github').value.trim();
-    const img  = document.getElementById('profile_image').value.trim();
-    const desc = (document.getElementById('description') || {value:''}).value.trim();
-
-    if (name !== '') body.author_name = name;
-    if (gh   !== '') body.github = gh;                 
-    if (img  !== '') body.profile_image = img;         
-    if (desc !== null) body.description = desc;
-
-
-    const resp = await fetch('/api/authors/{{ author.id }}/', {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'X-CSRFToken': getCookie('csrftoken')
-      },
-      body: JSON.stringify(body)
-    });
-
-    const ct = resp.headers.get('Content-Type') || '';
-    if (!resp.ok) {
-      const err = ct.includes('application/json') ? await resp.json() : {message:'Request failed'};
-      throw new Error(err.message || 'Failed to update profile');
-    }
-
-    alert('Profile updated successfully!');
-    window.location.href = '/authors/{{ author.id }}/profile/';
-  } catch (err) {
-    alert('Failed to update profile: ' + err.message);
-    saveBtn.disabled = false;
-    saveBtn.textContent = 'Save Changes';
-  }
-});
-</script> {% endcomment %}
-
 <script>
-(function(){
+
   function getCookie(name){
-    var cookieValue = null;
-    if (document.cookie && document.cookie !== "") {
-      var cookies = document.cookie.split(";");
-      for (var i = 0; i < cookies.length; i++) {
-        var c = cookies[i].trim();
-        if (c.substring(0, name.length + 1) === (name + "=")) {
-          cookieValue = decodeURIComponent(c.substring(name.length + 1));
-          break;
-        }
+    let v=null;
+    if(document.cookie){
+      for(const c of document.cookie.split(';')){
+        const t=c.trim();
+        if(t.startsWith(name+'=')){ v=decodeURIComponent(t.slice(name.length+1)); break; }
       }
     }
-    return cookieValue;
+    return v;
   }
 
-  document.addEventListener("DOMContentLoaded", function(){
-    var form = document.getElementById("editProfileForm");
-    var saveBtn = document.getElementById("saveBtn");
-    if (!form) return;
+  document.getElementById('editProfileForm').addEventListener('submit', async function(e){
+    e.preventDefault();
 
-    form.addEventListener("submit", function(e){
-      e.preventDefault();
+    const saveBtn = document.getElementById('saveBtn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
 
-      saveBtn.disabled = true;
-      saveBtn.textContent = "Saving...";
+    try {
 
-      var name   = document.getElementById("author_name").value.trim();
-      var ghRaw  = document.getElementById("github").value;
-      var imgRaw = document.getElementById("profile_image").value;
-      var descEl = document.getElementById("description");
-      var desc   = descEl ? descEl.value : "";
+      const name = document.getElementById('author_name').value.trim();
+      const gh   = document.getElementById('github').value.trim();
+      const img  = document.getElementById('profile_image').value.trim();
+      const desc = (document.getElementById('description') || {value:''}).value.trim();
 
-      // Always send fields; use null to clear on the server
-      var body = {
-        author_name: name,
-        github: (ghRaw.trim() === "") ? null : ghRaw.trim(),
-        profile_image: (imgRaw.trim() === "") ? null : imgRaw.trim(),
-        description: (desc.trim() === "") ? null : desc.trim()
+      const body = {
+        author_name: name,                                
+        github: gh === '' ? null : gh,                   
+        profile_image: img === '' ? null : img,           
+        description: desc === '' ? null : desc 
       };
 
-      fetch("/api/authors/{{ author.id }}/", {
-        method: "PATCH",
+      const resp = await fetch('/api/authors/{{ author.id }}/', {
+        method: 'PATCH',
         headers: {
-          "Content-Type": "application/json",
-          "Accept": "application/json",
-          "X-CSRFToken": getCookie("csrftoken")
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken')
         },
         body: JSON.stringify(body)
-      })
-      .then(function(resp){
-        if (!resp.ok) {
-          return resp.text().then(function(t){
-            throw new Error(t || "Failed to update profile");
-          });
-        }
-        // response may be empty; do not assume JSON
-        return null;
-      })
-      .then(function(){
-        alert("Profile updated successfully!");
-        window.location.href = "/authors/{{ author.id }}/profile/";
-      })
-      .catch(function(err){
-        alert("Failed to update profile: " + err.message);
-        saveBtn.disabled = false;
-        saveBtn.textContent = "Save Changes";
       });
-    });
+
+      const ct = resp.headers.get('Content-Type') || '';
+      if (!resp.ok) {
+        const err = ct.includes('application/json') ? await resp.json() : {message:'Request failed'};
+        throw new Error(err.message || 'Failed to update profile');
+      }
+
+      alert('Profile updated successfully!');
+      window.location.href = '/authors/{{ author.id }}/profile/';
+    } catch (err) {
+      alert('Failed to update profile: ' + err.message);
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save Changes';
+    }
   });
-})();
-</script>
+</script> 
 
 
 {% endblock %}

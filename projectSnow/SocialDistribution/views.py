@@ -279,7 +279,7 @@ def profile_view(request, author_id):
     for post in posts:
         post.comments_count = post.comments.filter(is_deleted=False).count()
         post.likes_count = post.likes.filter(is_deleted=False).count()
-        post.rendered_content = post.render_content() 
+        post.rendered_content = post.render_content
 
     is_own_profile = (viewer.id == author.id)
     follow_status = None
