@@ -283,28 +283,27 @@ class AuthorWriteSerializer(serializers.ModelSerializer):
             "description": {"required": False, "allow_null": True, "allow_blank": True},
         }
         
-    def update(self, instance, validated_data):
-        """
-        When the github URL changes (set, changed, or cleared), automatically
-        create a PUBLIC Post announcing the change.
-        """
+    def validate(self, data):
+        for f in ["github", "profile_image", "description"]:
+            if f in data and data[f] == "":
+                data[f] = None
+        return data
         
-        # capture "before"
+    def update(self, instance, validated_data):
+        
         old_github = instance.github or ""
         got_github_field = "github" in validated_data
 
-        # normalize browser/JS behaviors: "" -> None (true clear)
         if got_github_field and (validated_data.get("github") or "") == "":
             validated_data["github"] = None
 
-        # -------- case: explicit removal --------
         if got_github_field and validated_data.get("github", None) is None:
-            removed = old_github != ""  # only announce if there was one
-            # apply other fields first (name / image / desc)
+            removed = old_github != "" 
+
             for k, v in validated_data.items():
                 if k != "github":
                     setattr(instance, k, v)
-            # clear github + related sync fields explicitly
+
             instance.github = None
             instance.github_username = None
             instance.github_events_etag = None
@@ -324,11 +323,9 @@ class AuthorWriteSerializer(serializers.ModelSerializer):
                 )
             return instance
 
-        # -------- case: add/change to a non-empty URL --------
         new_github = validated_data.get("github", instance.github)
         added_or_changed = got_github_field and new_github and (new_github != old_github)
 
-        # apply updates normally (this also lets Author.save() parse github_username)
         for k, v in validated_data.items():
             setattr(instance, k, v)
         instance.save()
@@ -344,35 +341,4 @@ class AuthorWriteSerializer(serializers.ModelSerializer):
             )
 
         return instance
-        
-        # for attr, value in validated_data.items():
-        #     setattr(instance, attr, value)
-        # instance.save()
-
-        # # Case 1: user added/changed the GitHub URL
-        # if new_github and new_github != old_github:
-        #     title = "Updated my GitHub"
-        #     content_md = f"**New GitHub profile:** {new_github}"
-        #     Post.objects.create(
-        #         author=instance,
-        #         title=title,
-        #         description="Profile update",
-        #         content=content_md,
-        #         content_type="text/markdown",
-        #         visibility=Post.PUBLIC,
-        #     )
-
-        # # Case 2 : user removed their GitHub URL
-        # elif not new_github and old_github:
-        #     title = "Removed my GitHub link"
-        #     content_md = f"I removed my GitHub profile URL (was: {old_github})."
-        #     Post.objects.create(
-        #         author=instance,
-        #         title=title,
-        #         description="Profile update",
-        #         content=content_md,
-        #         content_type="text/markdown",
-        #         visibility=Post.PUBLIC,
-        #     )
-
-        # return instance
+    

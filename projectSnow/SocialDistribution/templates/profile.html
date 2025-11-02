@@ -26,7 +26,7 @@ Responses from ChatGPT: Seems like backend is not using API responses...edit to 
         <div class="profile-details" style="flex: 1;">
             <!-- Name and Pronouns -->
             <h1 class="profile-username">{{ profile_author.author_name }}</h1>
-            <div class="profile-role" style="font-weight: 500;">Content Creator</div>
+            {% comment %} <div class="profile-role" style="font-weight: 500;">Content Creator</div> {% endcomment %}
             
             <!-- Stats and Button Row -->
             <div style="display: flex; align-items: center; gap: 3rem; margin-bottom: 1rem;">
@@ -146,11 +146,17 @@ Responses from ChatGPT: Seems like backend is not using API responses...edit to 
                 <h3 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem; color: var(--text-primary); line-height: 1.4;">{{ post.title }}</h3>
                 {% endif %}
                 
-                {% if post.content %}
+                {% if post.rendered_content %}
+                <div style="line-height: 1.9; font-size: 1rem; color: var(--text-secondary); margin-bottom: 1.5rem;">
+                    {{ post.rendered_content|safe }}
+                </div>
+                {% elif post.content %}
                 <div style="line-height: 1.9; font-size: 1rem; color: var(--text-secondary); margin-bottom: 1.5rem;">
                     {{ post.content|linebreaks }}
                 </div>
                 {% endif %}
+
+
                 
                 {% if not post.image and not post.title and not post.content %}
                 <div class="text-muted" style="font-style: italic; padding: 2rem; text-align: center; background: var(--pastel-bg); border-radius: 8px;">
