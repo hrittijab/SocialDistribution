@@ -1,10 +1,56 @@
 from django.contrib import admin
 from django.contrib import messages
+from django.contrib.auth.models import User
+from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.utils.html import format_html
 from django.urls import reverse
 from .models import Author, Post, Entry, Comment, Like, RemoteNode, Inbox, UploadedImage
 
 # Register your models here.
+
+# Unregister the default User admin and register our custom one
+admin.site.unregister(User)
+
+
+@admin.register(User)
+class CustomUserAdmin(BaseUserAdmin):
+    """
+    Custom User Admin to prevent making multiple superusers.
+    Only u7002 can be a superuser.
+    """
+    def save_model(self, request, obj, form, change):
+        """
+        Prevent creating or editing superusers.
+        Only allow u7002 to remain a superuser.
+        """
+        # Check if trying to make a superuser
+        if obj.is_superuser:
+            # If it's not u7002, prevent the change
+            if obj.username != 'u7002':
+                self.message_user(
+                    request,
+                    'Error: Only the user "u7002" can be a superuser. Superuser privileges were removed.',
+                    messages.ERROR
+                )
+                obj.is_superuser = False
+                obj.is_staff = False
+        
+        super().save_model(request, obj, form, change)
+    
+    def get_readonly_fields(self, request, obj=None):
+        """
+        Make is_superuser readonly for all users except when editing u7002
+        """
+        readonly = list(super().get_readonly_fields(request, obj))
+        if obj and obj.username != 'u7002':
+            readonly.append('is_superuser')
+        return readonly
+    
+    def has_add_permission(self, request):
+        """
+        Disable the ability to add users through admin interface to prevent creating superusers
+        """
+        return False
 
 @admin.register(Author)
 class AuthorAdmin(admin.ModelAdmin):
@@ -124,6 +170,8 @@ class PostAdmin(admin.ModelAdmin):
     search_fields = ['title', 'content', 'author__author_name']
     list_filter = ['visibility', 'published', 'author']
     date_hierarchy = 'published'
+    
+
     
     def get_queryset(self, request):
         """Show all posts including deleted ones for admin review"""
