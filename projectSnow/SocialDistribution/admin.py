@@ -171,6 +171,8 @@ class PostAdmin(admin.ModelAdmin):
     list_filter = ['visibility', 'published', 'author']
     date_hierarchy = 'published'
     
+
+    
     def get_queryset(self, request):
         """Show all posts including deleted ones for admin review"""
         return super().get_queryset(request)
