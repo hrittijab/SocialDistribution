@@ -95,4 +95,10 @@ urlpatterns = [
 
     # Inbox API
     path('api/authors/<uuid:author_id>/inbox/', views.inbox_api, name='inbox-api'),
+    
+    # ========== ADMIN API ENDPOINTS ==========
+    path('api/admin/authors/', views.AuthorAdminListView.as_view(), name='admin-authors-list'),
+    path('api/admin/authors/<uuid:pk>/', views.AuthorAdminDetailView.as_view(), name='admin-authors-detail'),
+    path('api/admin/authors/batch-approve/', views.AuthorBatchApproveView.as_view(), name='admin-authors-batch-approve'),
+    path('api/admin/authors/batch-reject/', views.AuthorBatchRejectView.as_view(), name='admin-authors-batch-reject'),
 ]

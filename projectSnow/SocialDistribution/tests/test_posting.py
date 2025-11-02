@@ -140,7 +140,7 @@ class PostingAPITest(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         post = Post.objects.get(title='Markdown')
         self.assertEqual(post.content_type, 'text/markdown')
-        self.assertIn('<strong>bold</strong>', post.render_content())
+        self.assertIn('<strong>bold</strong>', post.render_content)
 
     '''
         Plain text posts should escape HTML
@@ -152,8 +152,8 @@ class PostingAPITest(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         post = Post.objects.get(title='Plain')
         self.assertEqual(post.content_type, 'text/plain')
-        self.assertNotIn('<script>', post.render_content())
-        self.assertIn('&lt;script&gt;', post.render_content())
+        self.assertNotIn('<script>', post.render_content)
+        self.assertIn('&lt;script&gt;', post.render_content)
 
     '''
         Author cannot update another author's post

@@ -15,6 +15,8 @@ import bleach
 import re
 
 
+
+
 '''
     Author Model:
     Represents a user profile within the network.
@@ -33,6 +35,9 @@ class Author(models.Model):
     github = models.URLField(blank=True, null=True)
     profile_image = models.URLField(blank=True, null=True)
     description = models.TextField(blank=True, null=True)
+    is_approved = models.BooleanField(default=False, help_text="Whether this author has been approved by node administrator")
+    created_at = models.DateTimeField(default=timezone.now, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
 
     def get_url(self):
         return f"{self.node_url}/api/authors/{self.id}"
@@ -96,6 +101,7 @@ class Post(models.Model):
     def get_web_url(self):
         return f"{self.author.node_url}/authors/{self.author.id}/entries/{self.id}"
     
+    @property
     def render_content(self):
         '''Returns HTML-rendered version of the content safely.'''
         if self.content_type == 'text/markdown':
@@ -105,20 +111,22 @@ class Post(models.Model):
             html = renderer.render(ast)
 
             # Convert relative img src URLs to absolute MEDIA URLs
+            # Only convert relative URLs (not http/https/data URLs)
             html = re.sub(
                 r'<img src="(?!https?:|data:)([^"]+)"',
                 rf'<img src="/{self._meta.model._meta.app_label}/{self.author.node_url}/img/\1"',
                 html
             )
-            # sanitize output
+            
+            # sanitize output - allow img tags with src for external URLs
             html = bleach.clean(
                 html,
                 tags=['p', 'br', 'strong', 'em', 'ul', 'ol', 'li', 'a', 'code', 'pre', 'blockquote', 'h1', 'h2', 'h3', 'img'],
                 attributes={
                     'a': ['href', 'title'],
-                    'img': {'src', 'alt', 'title'}
+                    'img': ['src', 'alt', 'title']
                     },
-                    protocols=['http', 'https', 'data',], #allow linked and base64 images
+                protocols=['http', 'https', 'data'], #allow linked and base64 images
                 strip=True
             )
             return html
@@ -200,6 +208,7 @@ class Comment(models.Model):
     comment = models.TextField()
     content_type = models.CharField(max_length=50, choices=CONTENT_TYPE_CHOICES, default='text/plain')
     published = models.DateTimeField(auto_now_add=True)
+    is_deleted = models.BooleanField(default=False, help_text="Soft delete flag for admin review")
 
     class Meta:
         ordering = ["-published"]
@@ -220,6 +229,7 @@ class Like(models.Model):
     post = models.ForeignKey('Post', on_delete=models.CASCADE, related_name='likes', null=True, blank=True)
     comment = models.ForeignKey('Comment', on_delete=models.CASCADE, related_name='likes', null=True, blank=True)
     published = models.DateTimeField(auto_now_add=True)
+    is_deleted = models.BooleanField(default=False, help_text="Soft delete flag for admin review")
 
     class Meta:
         ordering = ["-published"]
