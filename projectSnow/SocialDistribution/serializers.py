@@ -282,6 +282,62 @@ class AuthorWriteSerializer(serializers.ModelSerializer):
             "profile_image": {"required": False, "allow_null": True, "allow_blank": True},
             "description": {"required": False, "allow_null": True, "allow_blank": True},
         }
+        
+    def update(self, instance, validated_data):
+        
+        old_github = instance.github or ""
+        got_github_field = "github" in validated_data
+
+
+        if got_github_field and (validated_data.get("github") or "") == "":
+            validated_data["github"] = None
+
+
+        if got_github_field and validated_data.get("github", None) is None:
+            removed = old_github != "" 
+
+            for k, v in validated_data.items():
+                if k != "github":
+                    setattr(instance, k, v)
+
+            instance.github = None
+            instance.github_username = None
+            instance.github_events_etag = None
+            instance.save(update_fields=[
+                "author_name", "profile_image", "description",
+                "github", "github_username", "github_events_etag"
+            ])
+
+            if removed:
+                Post.objects.create(
+                    author=instance,
+                    title="Removed my GitHub link",
+                    description="Profile update",
+                    content=f"I removed my GitHub profile URL (was: {old_github}).",
+                    content_type="text/markdown",
+                    visibility=Post.PUBLIC,
+                )
+            return instance
+
+        new_github = validated_data.get("github", instance.github)
+        added_or_changed = got_github_field and new_github and (new_github != old_github)
+
+
+        for k, v in validated_data.items():
+            setattr(instance, k, v)
+        instance.save()
+
+        if added_or_changed:
+            Post.objects.create(
+                author=instance,
+                title="Updated my GitHub",
+                description="Profile update",
+                content=f"**New GitHub profile:** {new_github}",
+                content_type="text/markdown",
+                visibility=Post.PUBLIC,
+            )
+
+        return instance
 
 
 class AuthorAdminSerializer(serializers.ModelSerializer):

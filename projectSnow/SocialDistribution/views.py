@@ -279,6 +279,7 @@ def profile_view(request, author_id):
     for post in posts:
         post.comments_count = post.comments.filter(is_deleted=False).count()
         post.likes_count = post.likes.filter(is_deleted=False).count()
+        post.rendered_content = post.render_content() 
 
     is_own_profile = (viewer.id == author.id)
     follow_status = None
@@ -552,7 +553,13 @@ class AuthorDetailView(generics.RetrieveUpdateDestroyAPIView):
         partial = self.request.method == "PATCH"
         instance = self.get_object()
         
-        data = {k: v for k, v in request.data.items() if v is not None}
+        # data = {k: v for k, v in request.data.items() if v is not None}
+        data = request.data.copy()
+        
+        for field in ["github", "profile_image", "description"]:
+            if field in data and data[field] == "":
+                data[field] = None
+                
         ser = AuthorWriteSerializer(instance, data=data, partial=partial)
         ser.is_valid(raise_exception=True)
         self.perform_update(ser)
@@ -1090,15 +1097,13 @@ def author_public_profile(request, author_id):
         'following_count': None,
     })
 
-
-# Form for author profile editing
 class AuthorForm(forms.ModelForm):
-    github = forms.URLField(required=False)
-    profile_image = forms.URLField(required=False)
-
-    class Meta:
-        model = Author
-        fields = ["author_name", "github", "profile_image"]
+        github = forms.URLField(required=False)
+        profile_image = forms.URLField(required=False)
+        
+        class Meta:
+            model = Author
+            fields = ["author_name", "github", "profile_image"]
 
 
 # ========== MISSING API ENDPOINTS FOR COMPLETE SPECIFICATION ==========
