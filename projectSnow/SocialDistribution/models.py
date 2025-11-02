@@ -33,6 +33,19 @@ class Author(models.Model):
     github = models.URLField(blank=True, null=True)
     profile_image = models.URLField(blank=True, null=True)
     description = models.TextField(blank=True, null=True)
+    
+    github_username = models.CharField(max_length=100, blank=True, null=True)
+    last_github_sync = models.DateTimeField(blank=True, null=True)
+    github_events_etag = models.CharField(max_length=200, blank=True, null=True)
+    
+    def save(self, *args, **kwargs):
+        if self.github and not self.github_username:
+            try:
+                self.github_username = self.github.rstrip('/').split('github.com/')[-1].split('/')[0]
+            except Exception:
+                pass
+        super().save(*args, **kwargs)
+
 
     def get_url(self):
         return f"{self.node_url}/api/authors/{self.id}"
@@ -42,6 +55,14 @@ class Author(models.Model):
     
     def __str__(self):
         return self.author_name
+    
+class GitHubEvent(models.Model):
+    author = models.ForeignKey(Author, on_delete=models.CASCADE, related_name='gh_events')
+    event_id = models.CharField(max_length=64, db_index=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = [('author', 'event_id')]
 
 '''
     Post Model:

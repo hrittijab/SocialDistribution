@@ -25,6 +25,7 @@ from .serializers import AuthorSerializer, PostSerializer, EntrySerializer, Comm
 from .visibility_utils import get_visible_entries, can_access_post_comments_likes
 from django.core.exceptions import ObjectDoesNotExist
 import uuid
+from django import forms
 
 
 def login_view(request):
@@ -214,6 +215,7 @@ def profile_view(request, author_id):
     for post in posts:
         post.comments_count = post.comments.count()
         post.likes_count = post.likes.count()
+        post.rendered_content = post.render_content() 
 
     is_own_profile = (viewer.id == author.id)
     follow_status = None
@@ -487,7 +489,13 @@ class AuthorDetailView(generics.RetrieveUpdateDestroyAPIView):
         partial = self.request.method == "PATCH"
         instance = self.get_object()
         
-        data = {k: v for k, v in request.data.items() if v is not None}
+        # data = {k: v for k, v in request.data.items() if v is not None}
+        data = request.data.copy()
+        
+        for field in ["github", "profile_image", "description"]:
+            if field in data and data[field] == "":
+                data[field] = None
+                
         ser = AuthorWriteSerializer(instance, data=data, partial=partial)
         ser.is_valid(raise_exception=True)
         self.perform_update(ser)
@@ -941,13 +949,13 @@ def author_public_profile(request, author_id):
         'following_count': None,
     })
 
-    class AuthorForm(forms.ModelForm):
+class AuthorForm(forms.ModelForm):
         github = forms.URLField(required=False)
         profile_image = forms.URLField(required=False)
-
-    class Meta:
-        model = Author
-        fields = ["author_name", "github", "profile_image"]
+        
+        class Meta:
+            model = Author
+            fields = ["author_name", "github", "profile_image"]
 
 # ========== MISSING API ENDPOINTS FOR COMPLETE SPECIFICATION ==========
 

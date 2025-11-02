@@ -282,3 +282,97 @@ class AuthorWriteSerializer(serializers.ModelSerializer):
             "profile_image": {"required": False, "allow_null": True, "allow_blank": True},
             "description": {"required": False, "allow_null": True, "allow_blank": True},
         }
+        
+    def update(self, instance, validated_data):
+        """
+        When the github URL changes (set, changed, or cleared), automatically
+        create a PUBLIC Post announcing the change.
+        """
+        
+        # capture "before"
+        old_github = instance.github or ""
+        got_github_field = "github" in validated_data
+
+        # normalize browser/JS behaviors: "" -> None (true clear)
+        if got_github_field and (validated_data.get("github") or "") == "":
+            validated_data["github"] = None
+
+        # -------- case: explicit removal --------
+        if got_github_field and validated_data.get("github", None) is None:
+            removed = old_github != ""  # only announce if there was one
+            # apply other fields first (name / image / desc)
+            for k, v in validated_data.items():
+                if k != "github":
+                    setattr(instance, k, v)
+            # clear github + related sync fields explicitly
+            instance.github = None
+            instance.github_username = None
+            instance.github_events_etag = None
+            instance.save(update_fields=[
+                "author_name", "profile_image", "description",
+                "github", "github_username", "github_events_etag"
+            ])
+
+            if removed:
+                Post.objects.create(
+                    author=instance,
+                    title="Removed my GitHub link",
+                    description="Profile update",
+                    content=f"I removed my GitHub profile URL (was: {old_github}).",
+                    content_type="text/markdown",
+                    visibility=Post.PUBLIC,
+                )
+            return instance
+
+        # -------- case: add/change to a non-empty URL --------
+        new_github = validated_data.get("github", instance.github)
+        added_or_changed = got_github_field and new_github and (new_github != old_github)
+
+        # apply updates normally (this also lets Author.save() parse github_username)
+        for k, v in validated_data.items():
+            setattr(instance, k, v)
+        instance.save()
+
+        if added_or_changed:
+            Post.objects.create(
+                author=instance,
+                title="Updated my GitHub",
+                description="Profile update",
+                content=f"**New GitHub profile:** {new_github}",
+                content_type="text/markdown",
+                visibility=Post.PUBLIC,
+            )
+
+        return instance
+        
+        # for attr, value in validated_data.items():
+        #     setattr(instance, attr, value)
+        # instance.save()
+
+        # # Case 1: user added/changed the GitHub URL
+        # if new_github and new_github != old_github:
+        #     title = "Updated my GitHub"
+        #     content_md = f"**New GitHub profile:** {new_github}"
+        #     Post.objects.create(
+        #         author=instance,
+        #         title=title,
+        #         description="Profile update",
+        #         content=content_md,
+        #         content_type="text/markdown",
+        #         visibility=Post.PUBLIC,
+        #     )
+
+        # # Case 2 : user removed their GitHub URL
+        # elif not new_github and old_github:
+        #     title = "Removed my GitHub link"
+        #     content_md = f"I removed my GitHub profile URL (was: {old_github})."
+        #     Post.objects.create(
+        #         author=instance,
+        #         title=title,
+        #         description="Profile update",
+        #         content=content_md,
+        #         content_type="text/markdown",
+        #         visibility=Post.PUBLIC,
+        #     )
+
+        # return instance
