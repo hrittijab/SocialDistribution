@@ -18,11 +18,93 @@ class CustomUserAdmin(BaseUserAdmin):
     Custom User Admin to prevent making multiple superusers.
     Only u7002 can be a superuser.
     """
+    # Override list_display to exclude first_name and last_name
+    list_display = ('username', 'email', 'is_superuser', 'is_active')
+    list_filter = ('is_superuser', 'is_active')
+    
+    # Override fieldsets to remove password-based authentication field and unnecessary fields
+    def get_fieldsets(self, request, obj=None):
+        """Override to remove password-based authentication, permissions, dates, and first/last name"""
+        fieldsets = list(super().get_fieldsets(request, obj))
+        # Remove any fieldset that might contain password-based authentication
+        # Look for fieldset names or fields that indicate password authentication toggle
+        filtered_fieldsets = []
+        for name, options in fieldsets:
+            # Skip fieldsets that are specifically about password authentication
+            if name and ('Password' in name and 'authentication' in name.lower()):
+                continue
+            # Skip Permissions fieldset
+            if name == 'Permissions':
+                continue
+            # Skip Important dates fieldset
+            if name == 'Important dates':
+                continue
+            if 'fields' in options:
+                fields = list(options['fields'])
+                # Remove any password authentication toggle fields
+                fields = [f for f in fields if f not in ['unusable_password', 'password_based_auth']]
+                # Remove first_name and last_name from Personal info
+                fields = [f for f in fields if f not in ['first_name', 'last_name']]
+                # Remove groups and user_permissions
+                fields = [f for f in fields if f not in ['groups', 'user_permissions']]
+                # Remove last_login and date_joined
+                fields = [f for f in fields if f not in ['last_login', 'date_joined']]
+                # Remove is_staff
+                fields = [f for f in fields if f not in ['is_staff']]
+                if fields:
+                    filtered_options = options.copy()
+                    filtered_options['fields'] = tuple(fields)
+                    filtered_fieldsets.append((name, filtered_options))
+            else:
+                filtered_fieldsets.append((name, options))
+        return filtered_fieldsets
+    
+    add_fieldsets = (
+        (None, {
+            'classes': ('wide',),
+            'fields': ('username', 'password1', 'password2', 'email'),
+        }),
+    )
+    
+    def get_form(self, request, obj=None, **kwargs):
+        """Override form to exclude unnecessary fields and make email required"""
+        form = super().get_form(request, obj, **kwargs)
+        # Remove password-based authentication field from form if it exists
+        if hasattr(form, 'base_fields') and form.base_fields:
+            # Remove any password authentication toggle fields
+            form.base_fields.pop('unusable_password', None)
+            form.base_fields.pop('password_based_auth', None)
+            # Remove first_name and last_name fields
+            form.base_fields.pop('first_name', None)
+            form.base_fields.pop('last_name', None)
+            # Remove permissions fields
+            form.base_fields.pop('groups', None)
+            form.base_fields.pop('user_permissions', None)
+            # Remove date fields
+            form.base_fields.pop('last_login', None)
+            form.base_fields.pop('date_joined', None)
+            # Remove is_staff field
+            form.base_fields.pop('is_staff', None)
+            # Make email field required
+            if 'email' in form.base_fields:
+                form.base_fields['email'].required = True
+        return form
+    
     def save_model(self, request, obj, form, change):
         """
         Prevent creating or editing superusers.
         Only allow u7002 to remain a superuser.
+        Ensure email is provided.
         """
+        # Validate email is required
+        if not obj.email or not obj.email.strip():
+            self.message_user(
+                request,
+                'Error: Email is required. Please provide an email address.',
+                messages.ERROR
+            )
+            raise ValueError('Email is required')
+        
         # Check if trying to make a superuser
         if obj.is_superuser:
             # If it's not u7002, prevent the change
@@ -48,9 +130,9 @@ class CustomUserAdmin(BaseUserAdmin):
     
     def has_add_permission(self, request):
         """
-        Disable the ability to add users through admin interface to prevent creating superusers
+        Allow adding users through admin interface, but save_model will prevent creating superusers
         """
-        return False
+        return request.user.is_staff
 
 @admin.register(Author)
 class AuthorAdmin(admin.ModelAdmin):
@@ -66,20 +148,20 @@ class AuthorAdmin(admin.ModelAdmin):
     search_fields = ['author_name', 'user__username', 'user__email']
     list_filter = ['is_approved', 'node_url', 'created_at']
     actions = ['approve_authors', 'reject_authors', 'delete_authors']
-    readonly_fields = ['id', 'created_at', 'updated_at', 'get_posts_count', 'get_comments_count']
+    readonly_fields = ['id', 'created_at', 'updated_at', 'get_posts_count', 'get_followers_count', 'get_following_count']
     fieldsets = (
         ('Basic Information', {
             'fields': ('id', 'author_name', 'user', 'node_url')
         }),
         ('Additional Details', {
-            'fields': ('description', 'github', 'profile_image')
+            'fields': ('github', 'profile_image')
         }),
         ('Approval Status', {
             'fields': ('is_approved', 'created_at', 'updated_at'),
             'description': 'Manage author account approval status. Only approved authors can log in and use the node.'
         }),
         ('Statistics', {
-            'fields': ('get_posts_count', 'get_comments_count'),
+            'fields': ('get_posts_count', 'get_followers_count', 'get_following_count'),
             'classes': ('collapse',)
         }),
     )
@@ -95,16 +177,21 @@ class AuthorAdmin(admin.ModelAdmin):
         return "-"
     get_posts_count.short_description = 'Posts'
     
-    def get_comments_count(self, obj):
-        """Display number of comments by this author"""
+    def get_followers_count(self, obj):
+        """Display number of followers for this author"""
         if obj.id:
-            count = obj.comments.count()
-            if count > 0:
-                url = reverse('admin:SocialDistribution_comment_changelist')
-                return format_html('<a href="{}?author__id__exact={}">{} comments</a>', url, obj.id, count)
-            return "0 comments"
+            count = obj.followers.filter(status='accepted').count()
+            return f"{count} followers"
         return "-"
-    get_comments_count.short_description = 'Comments'
+    get_followers_count.short_description = 'Followers'
+    
+    def get_following_count(self, obj):
+        """Display number of authors this author is following"""
+        if obj.id:
+            count = obj.following.filter(status='accepted').count()
+            return f"{count} following"
+        return "-"
+    get_following_count.short_description = 'Following'
     
     def get_username(self, obj):
         return obj.user.username if obj.user else "Remote Author"
@@ -161,7 +248,7 @@ class AuthorAdmin(admin.ModelAdmin):
     def get_queryset(self, request):
         """Optimize query performance"""
         qs = super().get_queryset(request)
-        return qs.select_related('user').prefetch_related('posts', 'comments')
+        return qs.select_related('user').prefetch_related('posts', 'followers', 'following')
 
 
 @admin.register(Post)
