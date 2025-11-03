@@ -68,7 +68,7 @@ Responses taken from ChatGPT: check that the front end is talking to the apis an
             <h2 class="card-title" style="margin: 0;">Edit Profile</h2>
         </div>
         <div class="card-body" style="padding: 2.5rem;">
-            <form id="editProfileForm">
+            <form id="editProfileForm" method="post" action="#" novalidate>
                 {% csrf_token %}
                 
                 <div class="form-group">
@@ -112,63 +112,64 @@ Responses taken from ChatGPT: check that the front end is talking to the apis an
 </div>
 
 <script>
-function getCookie(name){
-  let v=null;
-  if(document.cookie){
-    for(const c of document.cookie.split(';')){
-      const t=c.trim();
-      if(t.startsWith(name+'=')){ v=decodeURIComponent(t.slice(name.length+1)); break; }
+
+  function getCookie(name){
+    let v=null;
+    if(document.cookie){
+      for(const c of document.cookie.split(';')){
+        const t=c.trim();
+        if(t.startsWith(name+'=')){ v=decodeURIComponent(t.slice(name.length+1)); break; }
+      }
     }
+    return v;
   }
-  return v;
-}
 
-document.getElementById('editProfileForm').addEventListener('submit', async function(e){
-  e.preventDefault();
+  document.getElementById('editProfileForm').addEventListener('submit', async function(e){
+    e.preventDefault();
 
-  const saveBtn = document.getElementById('saveBtn');
-  saveBtn.disabled = true;
-  saveBtn.textContent = 'Saving...';
+    const saveBtn = document.getElementById('saveBtn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
 
-  try {
+    try {
 
-    const body = {};
-    const name = document.getElementById('author_name').value.trim();
-    const gh   = document.getElementById('github').value.trim();
-    const img  = document.getElementById('profile_image').value.trim();
-    const desc = (document.getElementById('description') || {value:''}).value.trim();
+      const name = document.getElementById('author_name').value.trim();
+      const gh   = document.getElementById('github').value.trim();
+      const img  = document.getElementById('profile_image').value.trim();
+      const desc = (document.getElementById('description') || {value:''}).value.trim();
 
-    if (name !== '') body.author_name = name;
-    if (gh   !== '') body.github = gh;                 
-    if (img  !== '') body.profile_image = img;         
-    if (desc !== null) body.description = desc;
+      const body = {
+        author_name: name,                                
+        github: gh === '' ? null : gh,                   
+        profile_image: img === '' ? null : img,           
+        description: desc === '' ? null : desc 
+      };
 
+      const resp = await fetch('/api/authors/{{ author.id }}/', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify(body)
+      });
 
-    const resp = await fetch('/api/authors/{{ author.id }}/', {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'X-CSRFToken': getCookie('csrftoken')
-      },
-      body: JSON.stringify(body)
-    });
+      const ct = resp.headers.get('Content-Type') || '';
+      if (!resp.ok) {
+        const err = ct.includes('application/json') ? await resp.json() : {message:'Request failed'};
+        throw new Error(err.message || 'Failed to update profile');
+      }
 
-    const ct = resp.headers.get('Content-Type') || '';
-    if (!resp.ok) {
-      const err = ct.includes('application/json') ? await resp.json() : {message:'Request failed'};
-      throw new Error(err.message || 'Failed to update profile');
+      alert('Profile updated successfully!');
+      window.location.href = '/authors/{{ author.id }}/profile/';
+    } catch (err) {
+      alert('Failed to update profile: ' + err.message);
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save Changes';
     }
-
-    alert('Profile updated successfully!');
-    window.location.href = '/authors/{{ author.id }}/profile/';
-  } catch (err) {
-    alert('Failed to update profile: ' + err.message);
-    saveBtn.disabled = false;
-    saveBtn.textContent = 'Save Changes';
-  }
-});
-</script>
+  });
+</script> 
 
 
 {% endblock %}

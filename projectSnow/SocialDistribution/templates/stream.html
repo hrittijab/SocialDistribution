@@ -66,7 +66,11 @@ The following written with completion assistance from Anysphere, Cursor: Seems l
                         <h3 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem; color: var(--text-primary); line-height: 1.4;">{{ post.title }}</h3>
                         {% endif %}
                         
-                        {% if post.content %}
+                        {% if post.rendered_content %}
+                        <div style="line-height: 1.9; font-size: 1rem; color: var(--text-secondary); margin-bottom: 1.5rem;">
+                            {{ post.rendered_content|safe }}
+                        </div>
+                        {% elif post.content %}
                         <div style="line-height: 1.9; font-size: 1rem; color: var(--text-secondary); margin-bottom: 1.5rem;">
                             {% if post.content_type == "text/markdown" or post.content_type == "text/html" %}
                             {{ post.render_content|safe }}
