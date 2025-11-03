@@ -30,7 +30,7 @@ import re
 class Author(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.OneToOneField(User, on_delete=models.CASCADE, null=True, blank=True, related_name='author')
-    author_name = models.CharField(max_length=100) 
+    author_name = models.CharField(max_length=100, unique=True) 
     node_url = models.URLField(default="http://127.0.0.1:8000")
     github = models.URLField(blank=True, null=True)
     profile_image = models.URLField(blank=True, null=True)

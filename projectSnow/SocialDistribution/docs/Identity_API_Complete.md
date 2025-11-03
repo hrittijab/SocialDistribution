@@ -339,6 +339,45 @@ REST_FRAMEWORK = {
 }
 ```
 
+**POST /authors/{author_id}/github/sync/**
+
+**When to use** : Use when an author updates their GitHub account and wants to fetch their latest activities. You can also set it up to run periodically or on demand by an admin.
+
+**why not** : Do not use for random GitHub URLs — this works only if the author has linked a valid GitHub account. 
+
+**Authentication**: Required
+**Permissions**: Only the same author or a superuser can trigger sync.
+Content-Type: application/json
+
+### Request
+```
+{
+  "max_events": 10
+}
+```
+max_events — limit for how many GitHub events to fetch
+
+### 200 Response 
+```
+{
+  "type": "github_sync_result",
+  "author": "<url>",
+  "count_fetched": 5,
+  "count_created": 2,
+  "events": [ ... ]
+}
+
+```
+Curl
+```
+curl -s -X POST http://127.0.0.1:8000/api/authors/<author_id>/github/sync/ \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Token <your_token_here>" \
+  -d '{"max_events": 5}'
+
+```
+
+
 **Status Codes**
 
 1. 200 OK — success (read/update)

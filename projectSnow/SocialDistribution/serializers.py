@@ -283,6 +283,14 @@ class AuthorWriteSerializer(serializers.ModelSerializer):
             "description": {"required": False, "allow_null": True, "allow_blank": True},
         }
         
+    def validate_author_name(self, value):
+        existing = Author.objects.filter(author_name=value)
+        if self.instance:
+            existing = existing.exclude(pk=self.instance.pk)
+        if existing.exists():
+            raise serializers.ValidationError("This display name is already taken.")
+        return value
+        
     def validate(self, data):
         for f in ["github", "profile_image", "description"]:
             if f in data and data[f] == "":
