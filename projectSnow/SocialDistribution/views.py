@@ -37,7 +37,7 @@ import re
 from datetime import datetime
 from django import forms
 from django.utils import timezone
-
+from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 
 def _parse_basic_auth(header_value):
     if not header_value or not header_value.startswith('Basic '):
@@ -137,33 +137,29 @@ def signup_view(request):
             messages.error(request, 'You must accept the Terms of Service to continue.')
         elif email and User.objects.filter(email__iexact=email).exists():
             messages.error(request, 'An account already exists with that email address.')
+        elif Author.objects.filter(author_name__iexact=display_name).exists():
+            messages.error(request, f"The display name '{display_name}' is already taken. Please choose another.")
         else:
             base_username = username_input or f"user-{uuid.uuid4().hex[:8]}"
             unique_username = base_username
             suffix = 2
+            
+            if User.objects.filter(username=username_input).exists():
+                messages.error(request, f"The username '{username_input}' is already taken. Please choose another.")
+                return render(request, 'signup.html', {'form_data': form_data})
 
-            while User.objects.filter(username=unique_username).exists():
-                unique_username = f"{base_username}-{suffix}"
-                suffix += 1
-
-            username_changed = unique_username != username_input
-
-            user = User.objects.create_user(username=unique_username, email=email, password=password)
+            # Otherwise safe to create
+            user = User.objects.create_user(username=username_input, email=email, password=password)
             Author.objects.create(
-                author_name=display_name or unique_username,
+                author_name=display_name or username_input,
                 user=user,
-                is_approved=False  # New users need admin approval
+                is_approved=False,
             )
-
-            messages.success(request, 'Account created successfully! Your registration is pending approval by the node administrator. You will be able to login once your account is approved.')
-            if username_changed:
-                messages.info(
-                    request,
-                    f"The username '{username_input}' was already taken, so we registered you as '{unique_username}'."
-                )
-            # Don't auto-login, redirect to login page instead
+            messages.success(request,
+                'Account created successfully! Your registration is pending approval by the node administrator.'
+            )
             return redirect('login')
-
+        
     return render(request, 'signup.html', {'form_data': form_data})
 
 
@@ -543,6 +539,16 @@ class AuthorListView(generics.ListCreateAPIView):
 class AuthorDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Author.objects.all()
     serializer_class = AuthorSerializer
+    
+    def get_permissions(self):
+        if self.request.method in ['GET']:
+            return [AllowAny()]
+        elif self.request.method in ['PUT', 'PATCH']:
+            return [IsAuthenticated()]
+        elif self.request.method == 'DELETE':
+            return [IsAdminUser()]
+        return super().get_permissions()
+
 
     def get_serializer_class(self):
         if self.request.method in ["PUT", "PATCH"]:
@@ -552,6 +558,12 @@ class AuthorDetailView(generics.RetrieveUpdateDestroyAPIView):
     def update(self, request, *args, **kwargs):
         partial = self.request.method == "PATCH"
         instance = self.get_object()
+
+        user = request.user
+        if not user.is_superuser:
+            if not hasattr(user, 'author') or user.author.id != instance.id:
+                raise PermissionDenied("You can only update your own author profile.")
+
         
         # data = {k: v for k, v in request.data.items() if v is not None}
         data = request.data.copy()
