@@ -7,6 +7,8 @@ Responses from ChatGPT: Seems like backend is not using API responses...edit to 
 <!--
 The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
 The following written with completion assistance from Anysphere, Cursor: alignments and small adjustments,  and help with js to connect to frontend.
+The following written with completion assistance from Anysphere, Cursor: need to fix the login mechanism and add corresponding errors. comment unlike mechanism also has bugs + the authors page seems to count the deleted posts too and shows the wrong coutnt. 
+
 -->
 {% extends "base.html" %}
 
@@ -36,7 +38,7 @@ The following written with completion assistance from Anysphere, Cursor: alignme
             <div style="display: flex; align-items: center; gap: 3rem; margin-bottom: 1rem;">
                 <div class="profile-stats">
                     <div class="stat-item">
-                        <span class="stat-number">{{ posts.count }}</span>
+                        <span class="stat-number">{{ posts_count }}</span>
                         <span class="stat-label">Posts</span>
                     </div>
                     <div class="stat-item">

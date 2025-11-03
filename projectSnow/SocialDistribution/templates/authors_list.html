@@ -5,6 +5,8 @@ The following written with completion assistance from Anysphere, Cursor: Given t
 <!--
 The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
 The following written with completion assistance from Anysphere, Cursor: alignments and small adjustments,  and help with js to connect to frontend.
+The following written with completion assistance from Anysphere, Cursor: need to fix the login mechanism and add corresponding errors. comment unlike mechanism also has bugs + the authors page seems to count the deleted posts too and shows the wrong coutnt. 
+
 -->
 {% extends "base.html" %}
 
@@ -224,7 +226,7 @@ The following written with completion assistance from Anysphere, Cursor: alignme
                             <a href="{% url 'profile' author.id %}">{{ author.author_name }}</a>
                         </div>
                         <div class="author-stats">
-                            {{ author.posts.count }} posts • {{ author.comments.count }} comments
+                            {{ author.posts_count }} posts • {{ author.comments_count }} comments
                         </div>
                     </div>
                     

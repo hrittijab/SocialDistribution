@@ -10,6 +10,8 @@ The following written with completion assistance from Anysphere, Cursor: Seems l
 <!--
 The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
 The following written with completion assistance from Anysphere, Cursor: alignments and adjustments,  and help with js to connect to frontend.
+The following written with completion assistance from Anysphere, Cursor: need to fix the login mechanism and add corresponding errors. comment unlike mechanism also has bugs + the authors page seems to count the deleted posts too and shows the wrong coutnt. 
+
 -->
 {% extends "base.html" %}
 
@@ -168,7 +170,7 @@ The following written with completion assistance from Anysphere, Cursor: alignme
                 <div style="display: flex; flex-direction: column; gap: 1rem;">
                     <div style="display: flex; justify-content: space-between; padding: 0.75rem; background: var(--pastel-bg); border-radius: 8px;">
                         <span style="color: var(--text-secondary);">Posts:</span>
-                        <strong style="color: var(--dark-brown);">{{ user.author.posts.count }}</strong>
+                        <strong style="color: var(--dark-brown);">{{ posts_count }}</strong>
                     </div>
                     <div style="display: flex; justify-content: space-between; padding: 0.75rem; background: var(--pastel-bg); border-radius: 8px;">
                         <span style="color: var(--text-secondary);">Followers:</span>
