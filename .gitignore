@@ -16,8 +16,18 @@ build/
 dist/
 *.egg-info/
 
+# Database files
+*.sqlite3
+db.sqlite3
 projectSnow/db.sqlite3
 
+# Media files (user uploads)
+projectSnow/media/
+media/
+
+# Static files (collected)
+projectSnow/staticfiles/
+staticfiles/
 
 # Node modules
 node_modules/
