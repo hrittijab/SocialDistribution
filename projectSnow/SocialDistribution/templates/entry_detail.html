@@ -58,7 +58,7 @@ The following written with completion assistance from Anysphere, Cursor: alignme
       {% if post.content %}
         <div style="color: var(--text-primary); line-height: 1.6; text-align: left;">
           {% if post.content_type == "text/markdown" or post.content_type == "text/html" %}
-            {{ post.content|safe }}
+            {{ rendered_content|safe }}
           {% else %}
             {{ post.content }}
           {% endif %}

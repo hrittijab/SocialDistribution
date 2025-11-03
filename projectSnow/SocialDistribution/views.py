@@ -159,7 +159,7 @@ def signup_view(request):
             )
             messages.success(request,
                 'Account created successfully! Your registration is pending approval by the node administrator.'
-            )
+                )
             return redirect('login')
 
     return render(request, 'signup.html', {'form_data': form_data})
@@ -361,6 +361,7 @@ def entry_detail_view(request, author_id, post_id):
             "post": entry,
             "author": author,
             "comments": comments,
+            "rendered_content": entry.render_content
         })
 
     visible_entries = get_visible_entries(request.user, author)
@@ -651,7 +652,7 @@ class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
             instance.save(update_fields=['visibility'])
         else:
             raise PermissionDenied("Cannot delete another author's post")
-        
+
 
 class VisibleEntriesView(generics.ListAPIView):
     serializer_class = EntrySerializer
@@ -1358,7 +1359,7 @@ def commented_create_api(request, author_id):
     
     if str(request.user.author.id) != str(author_id):
         return JsonResponse({'error': 'Authenticated author does not match URL author'}, status=403)
-
+    
     if data.get('type') != 'comment':
         return JsonResponse({'error': 'Object type must be comment'}, status=400)
     
