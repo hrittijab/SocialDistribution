@@ -1,0 +1,2 @@
+web: gunicorn projectSnow.wsgi --log-file -
+

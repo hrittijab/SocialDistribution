@@ -20,13 +20,30 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-txy&#h=-#56um!+w)^(@_$!d8zy%12s(8#ewd4=q3u8wq+by4*'
+SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-txy&#h=-#56um!+w)^(@_$!d8zy%12s(8#ewd4=q3u8wq+by4*')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 
-ALLOWED_HOSTS = []
+# Allow Heroku domains and localhost
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost']
+if 'DYNO' in os.environ:
+    # Running on Heroku
+    ALLOWED_HOSTS.append('.herokuapp.com')
+
+
+# CSRF Settings
+CSRF_TRUSTED_ORIGINS = [
+    'http://127.0.0.1:8001',
+    'http://localhost:8001',
+    'http://127.0.0.1:8000',
+    'http://localhost:8000',
+]
+
+# Add Heroku domain to CSRF trusted origins
+if 'DYNO' in os.environ:
+    heroku_app_name = os.environ.get('HEROKU_APP_NAME', '')
+    if heroku_app_name:
+        CSRF_TRUSTED_ORIGINS.append(f'https://{heroku_app_name}.herokuapp.com')
 
 
 # Application definition
@@ -39,11 +56,12 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
-    'SocialDistribution',
+    'SocialDistribution.apps.SocialdistributionConfig',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -124,9 +142,14 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = 'static/'
-MEDIA_URL = 'img/'
-MEDIA_ROOT = BASE_DIR/'media'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# Whitenoise configuration for serving static files on Heroku
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+
+MEDIA_URL = '/img/'
+MEDIA_ROOT = BASE_DIR / 'media'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
