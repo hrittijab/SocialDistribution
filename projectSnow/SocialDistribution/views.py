@@ -240,7 +240,13 @@ def stream_view(request):
     following_count = viewer.following.filter(status='accepted').count()
     
     # Calculate post count (exclude deleted)
-    posts_count = viewer.posts.exclude(visibility=Post.DELETED).count()
+
+    if (Following.objects.filter(follower=viewer, followee=author, status='accepted', friend=True).count() == 1):
+        posts_count = author.posts.exclude(visibility=Post.DELETED).count()
+    elif (Following.objects.filter(follower=viewer, followee=author, status='accepted', friend=False).count() == 1):
+        posts_count = author.posts.exclude(visibility=Post.DELETED).exclude(visibility=Post.FRIENDS).count()
+    else:
+        posts_count = author.posts.exclude(visibility=Post.DELETED).exclude(visibility=Post.FRIENDS).exclude(visibility=Post.UNLISTED).count() 
 
     return render(request, "stream.html", {
         "posts": posts,
@@ -294,7 +300,12 @@ def profile_view(request, author_id):
     following_count = Following.objects.filter(follower=author, status='accepted').count()
     
     # Calculate post count (exclude deleted)
-    posts_count = author.posts.exclude(visibility=Post.DELETED).count()
+    if (Following.objects.filter(follower=viewer, followee=author, status='accepted', friend=True).count() == 1):
+        posts_count = author.posts.exclude(visibility=Post.DELETED).count()
+    elif (Following.objects.filter(follower=viewer, followee=author, status='accepted', friend=False).count() == 1):
+        posts_count = author.posts.exclude(visibility=Post.DELETED).exclude(visibility=Post.FRIENDS).count()
+    else:
+        posts_count = author.posts.exclude(visibility=Post.DELETED).exclude(visibility=Post.FRIENDS).exclude(visibility=Post.UNLISTED).count() 
 
     return render(request, 'profile.html', {
         'profile_author': author,
@@ -460,7 +471,12 @@ def authors_list_view(request):
             author.follow_status = my_status or "none"
         
         # Add post count (exclude deleted)
-        author.posts_count = author.posts.exclude(visibility=Post.DELETED).count()
+        if (Following.objects.filter(follower=current_author, followee=author, status='accepted', friend=True).count() == 1):
+            author.posts_count = author.posts.exclude(visibility=Post.DELETED).count()
+        elif (Following.objects.filter(follower=current_author, followee=author, status='accepted', friend=False).count() == 1):
+            author.posts_count = author.posts.exclude(visibility=Post.DELETED).exclude(visibility=Post.FRIENDS).count()
+        else:
+            author.posts_count = author.posts.exclude(visibility=Post.DELETED).exclude(visibility=Post.FRIENDS).exclude(visibility=Post.UNLISTED).count() 
         # Add comment count (exclude deleted)
         author.comments_count = Comment.objects.filter(author=author, is_deleted=False).count()
 
