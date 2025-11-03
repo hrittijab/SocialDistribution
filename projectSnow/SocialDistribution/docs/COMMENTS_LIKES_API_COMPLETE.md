@@ -1,3 +1,5 @@
+<!--The following written with completion assistance from Anysphere, Cursor: check and tell me if i missed an endpoint. give examples for curl commands for testing the api endpoints.-->
+
 # Comments and Likes API Documentation
 
 ## Overview

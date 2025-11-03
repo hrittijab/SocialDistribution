@@ -1,7 +1,6 @@
 """
 
-The following written with completion assistance from Anysphere, Cursor: 
-Create tests for outbound push to remote inboxes
+The following written with completion assistance from Anysphere, Cursor: Create tests for outbound push to remote inboxes. check that all api endpoints are being tested. if anything is missing add the test. 
 """
 
 from unittest.mock import patch, Mock

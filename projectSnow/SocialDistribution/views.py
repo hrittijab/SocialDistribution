@@ -9,6 +9,8 @@ The following written with completion assistance from Anysphere, Cursor: help me
 The following written with completion assistance from Anysphere, Cursor: these are the inbox api specifications is everything implemented? correct and add anything that still needs to be added. (28 October)
 ChatGPT 5, OpenAI, 2025-10-30, https://chatgpt.com/c/6904105b-4954-8323-99af-5d52c9766a51d
 The following written with completion assistance from Anysphere, Cursor: normalize inbox structure to avoid lists in database. if there is any other model using lists fix that. 
+The following written with completion assistance from Anysphere, Cursor: need to fix the login mechanism and add corresponding errors. comment unlike mechanism also has bugs + the authors page seems to count the deleted posts too and shows the wrong coutnt. 
+
 
 """
 import uuid
@@ -143,7 +145,7 @@ def signup_view(request):
             base_username = username_input or f"user-{uuid.uuid4().hex[:8]}"
             unique_username = base_username
             suffix = 2
-            
+
             if User.objects.filter(username=username_input).exists():
                 messages.error(request, f"The username '{username_input}' is already taken. Please choose another.")
                 return render(request, 'signup.html', {'form_data': form_data})
@@ -157,9 +159,9 @@ def signup_view(request):
             )
             messages.success(request,
                 'Account created successfully! Your registration is pending approval by the node administrator.'
-            )
+                )
             return redirect('login')
-        
+
     return render(request, 'signup.html', {'form_data': form_data})
 
 
@@ -236,12 +238,22 @@ def stream_view(request):
     # Calculate follower/following counts (only accepted)
     followers_count = viewer.followers.filter(status='accepted').count()
     following_count = viewer.following.filter(status='accepted').count()
+    
+    # Calculate post count (exclude deleted)
+
+    if (Following.objects.filter(follower=viewer, followee=author, status='accepted', friend=True).count() == 1):
+        posts_count = author.posts.exclude(visibility=Post.DELETED).count()
+    elif (Following.objects.filter(follower=viewer, followee=author, status='accepted', friend=False).count() == 1):
+        posts_count = author.posts.exclude(visibility=Post.DELETED).exclude(visibility=Post.FRIENDS).count()
+    else:
+        posts_count = author.posts.exclude(visibility=Post.DELETED).exclude(visibility=Post.FRIENDS).exclude(visibility=Post.UNLISTED).count() 
 
     return render(request, "stream.html", {
         "posts": posts,
         "current_filter": filter_type,
         "followers_count": followers_count,
         "following_count": following_count,
+        "posts_count": posts_count,
     })
 
 
@@ -286,6 +298,14 @@ def profile_view(request, author_id):
 
     followers_count = Following.objects.filter(followee=author, status='accepted').count()
     following_count = Following.objects.filter(follower=author, status='accepted').count()
+    
+    # Calculate post count (exclude deleted)
+    if (Following.objects.filter(follower=viewer, followee=author, status='accepted', friend=True).count() == 1):
+        posts_count = author.posts.exclude(visibility=Post.DELETED).count()
+    elif (Following.objects.filter(follower=viewer, followee=author, status='accepted', friend=False).count() == 1):
+        posts_count = author.posts.exclude(visibility=Post.DELETED).exclude(visibility=Post.FRIENDS).count()
+    else:
+        posts_count = author.posts.exclude(visibility=Post.DELETED).exclude(visibility=Post.FRIENDS).exclude(visibility=Post.UNLISTED).count() 
 
     return render(request, 'profile.html', {
         'profile_author': author,
@@ -293,6 +313,7 @@ def profile_view(request, author_id):
         'follow_status': follow_status,
         'followers_count': followers_count,
         'following_count': following_count,
+        'posts_count': posts_count,
         'is_own_profile': is_own_profile,
         'current_filter': filter_type,
     })
@@ -351,6 +372,7 @@ def entry_detail_view(request, author_id, post_id):
             "post": entry,
             "author": author,
             "comments": comments,
+            "rendered_content": entry.render_content
         })
 
     visible_entries = get_visible_entries(request.user, author)
@@ -447,6 +469,16 @@ def authors_list_view(request):
             author.follow_status = "friends"
         else:
             author.follow_status = my_status or "none"
+        
+        # Add post count (exclude deleted)
+        if (Following.objects.filter(follower=current_author, followee=author, status='accepted', friend=True).count() == 1):
+            author.posts_count = author.posts.exclude(visibility=Post.DELETED).count()
+        elif (Following.objects.filter(follower=current_author, followee=author, status='accepted', friend=False).count() == 1):
+            author.posts_count = author.posts.exclude(visibility=Post.DELETED).exclude(visibility=Post.FRIENDS).count()
+        else:
+            author.posts_count = author.posts.exclude(visibility=Post.DELETED).exclude(visibility=Post.FRIENDS).exclude(visibility=Post.UNLISTED).count() 
+        # Add comment count (exclude deleted)
+        author.comments_count = Comment.objects.filter(author=author, is_deleted=False).count()
 
     return render(request, 'authors_list.html', {'authors': authors})
 
@@ -558,7 +590,7 @@ class AuthorDetailView(generics.RetrieveUpdateDestroyAPIView):
     def update(self, request, *args, **kwargs):
         partial = self.request.method == "PATCH"
         instance = self.get_object()
-
+        
         user = request.user
         if not user.is_superuser:
             if not hasattr(user, 'author') or user.author.id != instance.id:
@@ -636,7 +668,7 @@ class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
             instance.save(update_fields=['visibility'])
         else:
             raise PermissionDenied("Cannot delete another author's post")
-        
+
 
 class VisibleEntriesView(generics.ListAPIView):
     serializer_class = EntrySerializer
@@ -789,7 +821,7 @@ class PostLikesView(generics.ListAPIView):
         # Check visibility: likes are only sent for public and unlisted entries
         if post.visibility not in [Post.PUBLIC, Post.UNLISTED]:
             return Like.objects.none()
-
+        
         return Like.objects.filter(post=post, is_deleted=False).order_by('-published')
 
     def list(self, request, *args, **kwargs):
@@ -1083,7 +1115,8 @@ def like_comment_api(request, comment_id):
         except Exception as e:
             print(f"[Outbound] Failed to push comment like: {e}")
     
-    new_count = comment.likes.count()
+    # Count only non-deleted likes
+    new_count = comment.likes.filter(is_deleted=False).count()
     return JsonResponse({
         'success': True, 
         'like_count': new_count,
@@ -1109,13 +1142,13 @@ def author_public_profile(request, author_id):
         'following_count': None,
     })
 
-class AuthorForm(forms.ModelForm):
+    class AuthorForm(forms.ModelForm):
         github = forms.URLField(required=False)
         profile_image = forms.URLField(required=False)
-        
-        class Meta:
-            model = Author
-            fields = ["author_name", "github", "profile_image"]
+
+    class Meta:
+        model = Author
+        fields = ["author_name", "github", "profile_image"]
 
 
 # ========== MISSING API ENDPOINTS FOR COMPLETE SPECIFICATION ==========
@@ -1339,10 +1372,10 @@ def commented_create_api(request, author_id):
     
     if not hasattr(request.user, 'author'):
         return JsonResponse({'error': 'Author profile required'}, status=403)
-
+    
     if str(request.user.author.id) != str(author_id):
         return JsonResponse({'error': 'Authenticated author does not match URL author'}, status=403)
-
+    
     if data.get('type') != 'comment':
         return JsonResponse({'error': 'Object type must be comment'}, status=400)
     
@@ -1398,7 +1431,7 @@ def commented_by_fqid_api(request, author_fqid):
     if is_remote_fqid:
         # This is a remote FQID request - only public and unlisted
         comments = Comment.objects.filter(
-            author=author,
+            author=author, 
             is_deleted=False,
             post__visibility__in=[Post.PUBLIC, Post.UNLISTED]
         ).order_by('-published')[:5]
@@ -1635,7 +1668,7 @@ def inbox_api(request, author_id):
 
     if not allowed:
         return JsonResponse({'error': 'Remote node access disabled'}, status=403)
-
+    
     try:
         # Get the target author
         author = get_object_or_404(Author, pk=author_id)

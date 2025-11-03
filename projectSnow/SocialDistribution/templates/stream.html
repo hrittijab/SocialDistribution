@@ -7,6 +7,12 @@ The following written with completion assistance from Anysphere, Cursor: Given t
 The following written with completion assistance from Anysphere, Cursor: Seems like backend is not using API responses...edit to make sure that api responses are being used.
 
 -->
+<!--
+The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
+The following written with completion assistance from Anysphere, Cursor: can you see if eveything is properly aligned, has same theme, and a similar style? Also edit and add needed js to conenct to the frontend. 
+The following written with completion assistance from Anysphere, Cursor: need to fix the login mechanism and add corresponding errors. comment unlike mechanism also has bugs + the authors page seems to count the deleted posts too and shows the wrong coutnt. 
+
+-->
 {% extends "base.html" %}
 
 {% block title %}Stream - Social Distribution{% endblock %}
@@ -164,7 +170,7 @@ The following written with completion assistance from Anysphere, Cursor: Seems l
                 <div style="display: flex; flex-direction: column; gap: 1rem;">
                     <div style="display: flex; justify-content: space-between; padding: 0.75rem; background: var(--pastel-bg); border-radius: 8px;">
                         <span style="color: var(--text-secondary);">Posts:</span>
-                        <strong style="color: var(--dark-brown);">{{ user.author.posts.count }}</strong>
+                        <strong style="color: var(--dark-brown);">{{ posts_count }}</strong>
                     </div>
                     <div style="display: flex; justify-content: space-between; padding: 0.75rem; background: var(--pastel-bg); border-radius: 8px;">
                         <span style="color: var(--text-secondary);">Followers:</span>
