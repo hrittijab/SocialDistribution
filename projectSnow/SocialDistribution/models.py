@@ -2,6 +2,10 @@
 The following written with completion assistance from Anysphere, Cursor: Help me finish the comment and like models so that thye meet the requirements. 
 The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
 ChatGPT 5, OpenAI, 2025-10-30, https://chatgpt.com/c/6904105b-4954-8323-99af-5d52c9766a51
+The following written with completion assistance from Anysphere, Cursor: normalize inbox structure to avoid lists in database. if there is any other model using lists fix that. 
+The following written with completion assistance from Anysphere, Cursor: these are the inbox api specifications is everything implemented? correct and add anything that still needs to be added. (28 October)
+The following written with completion assistance from Anysphere, Cursor: need to fix the login mechanism and add corresponding errors.
+
 """
 
 from django.db import models
