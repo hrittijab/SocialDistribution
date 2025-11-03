@@ -1,62 +1,128 @@
 <!--
 The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
 -->
+<!--
+The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
+The following written with completion assistance from Anysphere, Cursor: alignments and small adjustments,  and help with js to connect to frontend.
+-->
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Welcome - Social Distribution</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/pastel-theme.css' %}">
     <style>
-        :root {
-            --primary-blue: #2563eb;
-            --light-blue: #dbeafe;
-            --success-green: #10b981;
-            --light-green: #d1fae5;
-            --danger-red: #ef4444;
-            --light-red: #fee2e2;
-            --warning-orange: #f59e0b;
-            --light-orange: #fef3c7;
-            --neutral-gray: #6b7280;
-            --light-gray: #f3f4f6;
-            --border-gray: #e5e7eb;
-            --white: #ffffff;
-            --text-dark: #111827;
-            --text-muted: #6b7280;
-            --shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
-            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-        }
-        
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background-color: #f9fafb;
-            color: var(--text-dark);
-            min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
+            min-height: 100vh;
+        }
+        
+        .home-container {
+            display: flex;
+            max-width: 1200px;
+            width: 90%;
+            background: var(--pastel-card);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(163, 143, 157, 0.15);
+            overflow: hidden;
+            border: 2px solid var(--pastel-border);
+        }
+        
+        .home-left {
+            flex: 1;
+            padding: 5rem 4rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 2rem;
+            background: var(--pastel-bg);
+        }
+        
+        .home-right {
+            flex: 2;
+            background: var(--pastel-bg);
+            display: flex;
+            align-items: flex-end;
+            padding: 5rem 4rem;
+            position: relative;
+        }
+        
+        .home-title {
+            color: var(--text-primary);
+            font-size: 4rem;
+            font-weight: 700;
+            line-height: 1.1;
+            font-family: 'Georgia', serif;
+        }
+        
+        .home-btn {
+            display: block;
+            width: 100%;
+            max-width: 320px;
+            padding: 1.25rem 2.5rem;
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: 600;
+            font-size: 1.2rem;
+            box-shadow: 0 4px 12px rgba(163, 143, 157, 0.2);
+            transition: all 0.3s ease;
+            font-family: 'Georgia', serif;
+        }
+        
+        .home-btn-primary {
+            background: var(--primary);
+        }
+        
+        .home-btn-primary:hover {
+            background: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(192, 132, 165, 0.3);
+        }
+        
+        .home-btn-secondary {
+            background: var(--pastel-card);
+            color: var(--text-primary);
+            border: 2px solid var(--pastel-border);
+        }
+        
+        .home-btn-secondary:hover {
+            background: var(--pastel-pink);
+            border-color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        @media (max-width: 768px) {
+            .home-container {
+                flex-direction: column;
+            }
+            
+            .home-left, .home-right {
+                padding: 3rem 2rem;
+            }
+            
+            .home-title {
+                font-size: 2.5rem;
+            }
         }
     </style>
 </head>
 <body>
-    <div style="display: flex; max-width: 1200px; width: 90%; background: var(--white); border-radius: 16px; box-shadow: var(--shadow-lg); overflow: hidden;">
-        
-        <div style="flex: 1; padding: 5rem 4rem; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2rem;">
-            <a href="{% url 'login' %}" style="display: block; width: 100%; max-width: 320px; padding: 1.25rem 2.5rem; background: var(--primary-blue); color: var(--white); text-decoration: none; border-radius: 8px; text-align: center; font-weight: 600; font-size: 1.2rem; box-shadow: var(--shadow); transition: all 0.2s;" onmouseover="this.style.background='#1d4ed8'" onmouseout="this.style.background='var(--primary-blue)'">Sign in</a>
-            
-            <a href="{% url 'signup' %}" style="display: block; width: 100%; max-width: 320px; padding: 1.25rem 2.5rem; background: var(--white); color: var(--text-dark); text-decoration: none; border-radius: 8px; text-align: center; font-weight: 600; font-size: 1.2rem; box-shadow: var(--shadow); border: 1px solid var(--border-gray); transition: all 0.2s;" onmouseover="this.style.background='var(--light-gray)'" onmouseout="this.style.background='var(--white)'">Sign up</a>
+    <div class="home-container">
+        <div class="home-left">
+            <a href="{% url 'login' %}" class="home-btn home-btn-primary">Sign in</a>
+            <a href="{% url 'signup' %}" class="home-btn home-btn-secondary">Sign up</a>
         </div>
         
-        <div style="flex: 2; background: var(--primary-blue); display: flex; align-items: flex-end; padding: 5rem 4rem; position: relative;">
-            <div style="color: var(--white); font-size: 4rem; font-weight: 700; line-height: 1.1;">Social Distribution.</div>
+        <div class="home-right">
+            <div class="home-title">Social Distribution.</div>
         </div>
-        
     </div>
 </body>
 </html>

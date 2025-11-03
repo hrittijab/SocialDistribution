@@ -3,10 +3,12 @@ The following written with completion assistance from Anysphere, Cursor: This is
 The following written with completion assistance from Anysphere, Cursor: The follow button doesnt work and no follow requests are being sent through even with the follow model already implemented, add the necessary fixes.
 The following written with completion assistance from Anysphere, Cursor: Check that the serializers match the API specs given by the project description and make any necessary changes.
 The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
+ChatGPT 5, OpenAI, 2025-10-30, https://chatgpt.com/c/6904105b-4954-8323-99af-5d52c9766a51
 """
 from rest_framework import serializers
 from .models import Author, Post, Entry, Comment, Like, Following
 from django.shortcuts import get_object_or_404, render
+import commonmark
 
 class AuthorSerializer(serializers.ModelSerializer):
     class Meta:
@@ -25,30 +27,34 @@ class AuthorSerializer(serializers.ModelSerializer):
         }
 
 class PostSerializer(serializers.ModelSerializer):
+    rendered_content = serializers.SerializerMethodField()
     class Meta:
         model = Post
-        fields = ['id', 'title', 'description', 'content', 'content_type', 'visibility', 'image']
+        fields = ['id', 'title', 'description', 'content', 'content_type', 'visibility', 'image', 'rendered_content']
+
+    def get_rendered_content(self, obj):
+        return obj.render_content
 
     def to_representation(self, instance):
-        comments_list = instance.comments.all().order_by('-published')[:5]
+        comments_list = instance.comments.filter(is_deleted=False).order_by('-published')[:5]
         comments_data = {
             "type": "comments",
             "id": f"{instance.get_url()}/comments",
             "web": f"{instance.get_web_url()}",
             "page_number": 1,
             "size": 5,
-            "count": instance.comments.count(),
+            "count": instance.comments.filter(is_deleted=False).count(),
             "src": CommentSerializer(comments_list, many=True).data if comments_list else []
         }
         
-        likes_list = instance.likes.all().order_by('-published')[:5]
+        likes_list = instance.likes.filter(is_deleted=False).order_by('-published')[:5]
         likes_data = {
             "type": "likes",
             "id": f"{instance.get_url()}/likes",
             "web": f"{instance.get_web_url()}",
             "page_number": 1,
             "size": 50,
-            "count": instance.likes.count(),
+            "count": instance.likes.filter(is_deleted=False).count(),
             "src": LikeSerializer(likes_list, many=True).data if likes_list else []
         }
         
@@ -68,8 +74,11 @@ class PostSerializer(serializers.ModelSerializer):
         }
     
     def create(self, validated_data):
-        """Create and return a new post"""
-        return Post.objects.create(**validated_data)
+        """Create and return a new post, converting markdown if needed"""
+        post = Post.objects.create(**validated_data)
+        post.rendered_content = post.render_content
+
+        return post
         
 
 
@@ -184,14 +193,14 @@ class CommentSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'published']
     
     def to_representation(self, instance):
-        likes_list = instance.likes.all()[:5]
+        likes_list = instance.likes.filter(is_deleted=False)[:5]
         comment_likes = {
             "type": "likes",
             "id": f"{instance.get_url()}/likes",
             "web": f"{instance.get_web_url()}/likes",
             "page_number": 1,
             "size": 50,
-            "count": instance.likes.count(),
+            "count": instance.likes.filter(is_deleted=False).count(),
             "src": LikeSerializer(likes_list, many=True).data
         }
         
@@ -273,3 +282,195 @@ class AuthorWriteSerializer(serializers.ModelSerializer):
             "profile_image": {"required": False, "allow_null": True, "allow_blank": True},
             "description": {"required": False, "allow_null": True, "allow_blank": True},
         }
+        
+    def validate_author_name(self, value):
+        existing = Author.objects.filter(author_name=value)
+        if self.instance:
+            existing = existing.exclude(pk=self.instance.pk)
+        if existing.exists():
+            raise serializers.ValidationError("This display name is already taken.")
+        return value
+        
+    def validate(self, data):
+        for f in ["github", "profile_image", "description"]:
+            if f in data and data[f] == "":
+                data[f] = None
+        return data
+        
+    def update(self, instance, validated_data):
+        
+        old_github = instance.github or ""
+        got_github_field = "github" in validated_data
+
+
+        if got_github_field and (validated_data.get("github") or "") == "":
+            validated_data["github"] = None
+
+
+        if got_github_field and validated_data.get("github", None) is None:
+            removed = old_github != "" 
+
+            for k, v in validated_data.items():
+                if k != "github":
+                    setattr(instance, k, v)
+
+            instance.github = None
+            instance.github_username = None
+            instance.github_events_etag = None
+            instance.save(update_fields=[
+                "author_name", "profile_image", "description",
+                "github", "github_username", "github_events_etag"
+            ])
+
+            if removed:
+                Post.objects.create(
+                    author=instance,
+                    title="Removed my GitHub link",
+                    description="Profile update",
+                    content=f"I removed my GitHub profile URL (was: {old_github}).",
+                    content_type="text/markdown",
+                    visibility=Post.PUBLIC,
+                )
+            return instance
+
+        new_github = validated_data.get("github", instance.github)
+        added_or_changed = got_github_field and new_github and (new_github != old_github)
+
+        for k, v in validated_data.items():
+            setattr(instance, k, v)
+        instance.save()
+
+        if added_or_changed:
+            Post.objects.create(
+                author=instance,
+                title="Updated my GitHub",
+                description="Profile update",
+                content=f"**New GitHub profile:** {new_github}",
+                content_type="text/markdown",
+                visibility=Post.PUBLIC,
+            )
+
+        return instance
+
+
+class AuthorAdminSerializer(serializers.ModelSerializer):
+    """
+    Serializer for admin operations on authors.
+    Includes approval status and extended fields.
+    """
+    class Meta:
+        model = Author
+        fields = '__all__'
+        read_only_fields = ['id', 'created_at', 'updated_at']
+    
+    def to_representation(self, instance):
+        """Custom representation for admin API"""
+        data = {
+            'id': str(instance.id),
+            'author_name': instance.author_name,
+            'node_url': instance.node_url,
+            'github': instance.github or '',
+            'profile_image': instance.profile_image or '',
+            'description': instance.description or '',
+            'is_approved': instance.is_approved,
+            'created_at': instance.created_at.isoformat() if instance.created_at else None,
+            'updated_at': instance.updated_at.isoformat() if instance.updated_at else None,
+        }
+        
+        if instance.user:
+            data['user'] = {
+                'username': instance.user.username,
+                'email': instance.user.email
+            }
+        else:
+            data['user'] = None
+            
+        return data
+
+
+class AuthorApprovalSerializer(serializers.Serializer):
+    """
+    Simple serializer for approval operations.
+    """
+    author_ids = serializers.ListField(
+        child=serializers.UUIDField(),
+        help_text="List of author UUIDs to approve/reject"
+    )
+
+
+class UploadedImageSerializer(serializers.ModelSerializer):
+    """
+    Serializer for uploaded images (admin and user access).
+    """
+    url = serializers.SerializerMethodField()
+    absolute_url = serializers.SerializerMethodField()
+    markdown_reference = serializers.SerializerMethodField()
+    author_name = serializers.SerializerMethodField()
+    
+    class Meta:
+        from .models import UploadedImage
+        model = UploadedImage
+        fields = ['id', 'image', 'original_filename', 'uploaded_at', 'file_size', 
+                 'author', 'author_name', 'url', 'absolute_url', 'markdown_reference']
+        read_only_fields = ['id', 'uploaded_at', 'file_size']
+    
+    def get_url(self, obj):
+        """Get relative URL for the image"""
+        if obj.image:
+            return f"/img/{obj.image.name}"
+        return None
+    
+    def get_absolute_url(self, obj):
+        """Get absolute URL for the image"""
+        if obj.image:
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(obj.image.url)
+        return None
+    
+    def get_markdown_reference(self, obj):
+        """Get markdown reference for using the image"""
+        return obj.get_markdown_reference()
+    
+    def get_author_name(self, obj):
+        """Get author name or 'Admin'"""
+        if obj.author:
+            return obj.author.author_name
+        return "Admin"
+
+
+class RemoteNodeSerializer(serializers.ModelSerializer):
+    """
+    Serializer for remote node management.
+    """
+    password = serializers.CharField(write_only=True, required=False, 
+                                     help_text="Password (write-only, never returned)")
+    
+    class Meta:
+        from .models import RemoteNode
+        model = RemoteNode
+        fields = ['id', 'display_name', 'base_url', 'username', 'password', 
+                 'enabled', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
+    
+    def to_representation(self, instance):
+        """Don't return password in response"""
+        data = super().to_representation(instance)
+        if 'password' in data:
+            del data['password']
+        return data
+
+
+class NodeStatisticsSerializer(serializers.Serializer):
+    """
+    Serializer for node statistics.
+    """
+    total_authors = serializers.IntegerField()
+    approved_authors = serializers.IntegerField()
+    pending_authors = serializers.IntegerField()
+    total_posts = serializers.IntegerField()
+    total_comments = serializers.IntegerField()
+    total_likes = serializers.IntegerField()
+    total_uploaded_images = serializers.IntegerField()
+    remote_nodes_count = serializers.IntegerField()
+    enabled_remote_nodes = serializers.IntegerField()

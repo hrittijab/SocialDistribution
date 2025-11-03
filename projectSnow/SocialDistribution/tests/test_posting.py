@@ -54,7 +54,6 @@ class PostingAPITest(APITestCase):
         post = Post.objects.get(title='New Post')
         self.assertEqual(post.author, self.author1)
 
-
     '''
         Regular user should soft delete (mark-visibility='DELETED') instead of deleting.
     '''
@@ -86,3 +85,97 @@ class PostingAPITest(APITestCase):
 
         self.post1.refresh_from_db()
         self.assertEqual(self.post1.title, 'Updated Title')
+
+    '''
+        Malformed data is not accepted.
+    '''
+    def test_create_post_missing_title(self):
+        self.client.login(username='author1', password='pass123')
+        data = {'content': 'No title here'}
+        response = self.client.post(self.list_url_author1, data)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+    
+    '''
+        Blank title should fail (required field)
+    '''
+    def test_create_post_blank_title(self):
+        
+        self.client.login(username='author1', password='pass123')
+        data = {'title': '', 'content': 'Some content'}
+        response = self.client.post(self.list_url_author1, data)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    '''
+        Missing content should still succeed (defaults to empty string)
+    '''
+    def test_create_post_missing_content(self):
+       
+        self.client.login(username='author1', password='pass123')
+        data = {'title': 'No Content'}
+        response = self.client.post(self.list_url_author1, data)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        post = Post.objects.get(title='No Content')
+        self.assertEqual(post.content, '')  # Defaults to empty string
+
+    '''
+        Empty string content should succeed
+    '''
+    def test_create_post_empty_content(self):
+        
+        self.client.login(username='author1', password='pass123')
+        data = {'title': 'Empty Content', 'content': ''}
+        response = self.client.post(self.list_url_author1, data)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        post = Post.objects.get(title='Empty Content')
+        self.assertEqual(post.content, '')
+
+    '''
+        Ensure a markdown post retains content_type and renders safely
+    '''
+    def test_commonmark_post(self):
+        
+        self.client.login(username='author1', password='pass123')
+        data = {'title': 'Markdown', 'content': '**bold**', 'content_type': 'text/markdown'}
+        response = self.client.post(self.list_url_author1, data)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        post = Post.objects.get(title='Markdown')
+        self.assertEqual(post.content_type, 'text/markdown')
+        self.assertIn('<strong>bold</strong>', post.render_content)
+
+    '''
+        Plain text posts should escape HTML
+    '''
+    def test_plain_text_post(self):
+        self.client.login(username='author1', password='pass123')
+        data = {'title': 'Plain', 'content': '<script>alert(1)</script>', 'content_type': 'text/plain'}
+        response = self.client.post(self.list_url_author1, data)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        post = Post.objects.get(title='Plain')
+        self.assertEqual(post.content_type, 'text/plain')
+        self.assertNotIn('<script>', post.render_content)
+        self.assertIn('&lt;script&gt;', post.render_content)
+
+    '''
+        Author cannot update another author's post
+    '''
+    def test_cannot_edit_other_users_post(self):
+        self.client.login(username='author2', password='pass123')
+        response = self.client.patch(self.detail_url(self.post1), {'title': 'Hacked!'})
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    '''
+        Author cannot delete another author's post
+    '''
+    def test_cannot_delete_other_users_post(self):
+        self.client.login(username='author2', password='pass123')
+        response = self.client.delete(self.detail_url(self.post1))
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    '''
+    Author cannot create a post under someone else's author ID
+    '''
+    def test_cannot_create_for_other_author(self):
+        self.client.login(username='author2', password='pass123')
+        data = {'title': 'Illegal', 'content': 'Cannot do this'}
+        response = self.client.post(self.list_url_author1, data)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)

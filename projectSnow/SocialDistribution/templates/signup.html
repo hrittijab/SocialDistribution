@@ -1,6 +1,12 @@
 <!--
 The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
 -->
+<!--
+The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
+The following written with completion assistance from Anysphere, Cursor: alignments and small adjustments,  and help with js to connect to frontend.
+The following written with completion assistance from Anysphere, Cursor: need to fix the login mechanism and add corresponding errors.
+
+-->
 {% extends "base.html" %}
 
 {% block title %}Sign Up - Social Distribution{% endblock %}
@@ -8,42 +14,42 @@ The following written with completion assistance from Anysphere, Cursor: Given t
 {% block content %}
 <div style="max-width: 400px; margin: 4rem auto;">
     <div class="card">
-        <div class="card-header" style="text-align: center;">
-            <h1 style="font-size: 2rem; font-weight: 700; color: var(--primary-blue); margin-bottom: 0.5rem;">Join Social Distribution</h1>
+        <div class="card-header" style="text-align: center; padding: 2rem 2rem 1rem 2rem;">
+            <h1 style="font-size: 2rem; font-weight: 700; color: var(--primary); margin-bottom: 0.5rem;">Join Social Distribution</h1>
             <p style="color: var(--text-muted);">Create your account to get started</p>
         </div>
-        <div class="card-body">
+        <div class="card-body" style="padding: 2rem;">
             <form method="post">
                 {% csrf_token %}
-                <div class="form-group">
-                    <label class="form-label" for="username">Username</label>
-                    <input type="text" id="username" name="username" class="form-input" placeholder="Choose a username" required>
+                <div class="form-group" style="margin-bottom: 1.25rem;">
+                    <label class="form-label" for="username" style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 500;">Username</label>
+                    <input type="text" id="username" name="username" class="form-input" placeholder="Choose a username" value="{{ form_data.username|default:'' }}" required style="width: 100%;">
                 </div>
                 
-                <div class="form-group">
-                    <label class="form-label" for="email">Email</label>
-                    <input type="email" id="email" name="email" class="form-input" placeholder="Enter your email" required>
+                <div class="form-group" style="margin-bottom: 1.25rem;">
+                    <label class="form-label" for="email" style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 500;">Email</label>
+                    <input type="email" id="email" name="email" class="form-input" placeholder="Enter your email" value="{{ form_data.email|default:'' }}" required style="width: 100%;">
                 </div>
                 
-                <div class="form-group">
-                    <label class="form-label" for="display_name">Display Name</label>
-                    <input type="text" id="display_name" name="display_name" class="form-input" placeholder="How should others see you?" required>
+                <div class="form-group" style="margin-bottom: 1.25rem;">
+                    <label class="form-label" for="display_name" style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 500;">Display Name</label>
+                    <input type="text" id="display_name" name="display_name" class="form-input" placeholder="How should others see you?" value="{{ form_data.display_name|default:'' }}" required style="width: 100%;">
                 </div>
                 
-                <div class="form-group">
-                    <label class="form-label" for="password">Password</label>
-                    <input type="password" id="password" name="password" class="form-input" placeholder="Create a strong password" required>
+                <div class="form-group" style="margin-bottom: 1.25rem;">
+                    <label class="form-label" for="password" style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 500;">Password</label>
+                    <input type="password" id="password" name="password" class="form-input" placeholder="Create a strong password" required style="width: 100%;">
                 </div>
                 
-                <div class="form-group">
-                    <label class="form-label" for="password_confirm">Confirm Password</label>
-                    <input type="password" id="password_confirm" name="password_confirm" class="form-input" placeholder="Confirm your password" required>
+                <div class="form-group" style="margin-bottom: 1.25rem;">
+                    <label class="form-label" for="password_confirm" style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary); font-weight: 500;">Confirm Password</label>
+                    <input type="password" id="password_confirm" name="password_confirm" class="form-input" placeholder="Confirm your password" required style="width: 100%;">
                 </div>
                 
                 <div style="margin-bottom: 1.5rem;">
                     <label style="display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.875rem; line-height: 1.4;">
-                        <input type="checkbox" name="terms" required style="margin-top: 0.2rem;">
-                        I agree to the <a href="#" style="color: var(--primary-blue);">Terms of Service</a> and <a href="#" style="color: var(--primary-blue);">Privacy Policy</a>
+                        <input type="checkbox" name="terms" {% if form_data.terms %}checked{% endif %} required style="margin-top: 0.2rem;">
+                        I agree to the <a href="#" style="color: var(--primary);">Terms of Service</a> and <a href="#" style="color: var(--primary);">Privacy Policy</a>
                     </label>
                 </div>
                 
@@ -59,7 +65,7 @@ The following written with completion assistance from Anysphere, Cursor: Given t
     </div>
     
     <div style="text-align: center; margin-top: 2rem;">
-        <p style="color: var(--text-muted);">Already have an account? <a href="{% url 'login' %}" style="color: var(--primary-blue); text-decoration: none; font-weight: 500;">Sign in</a></p>
+        <p style="color: var(--text-muted);">Already have an account? <a href="{% url 'login' %}" style="color: var(--primary); text-decoration: none; font-weight: 500;">Sign in</a></p>
     </div>
 </div>
 {% endblock %}

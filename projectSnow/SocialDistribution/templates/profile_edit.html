@@ -2,43 +2,111 @@
 Responses taken from ChatGPT: check that the front end is talking to the apis and remove/edit duplications
 
 -->
+<!--
+The following written with completion assistance from Anysphere, Cursor: Given the requirements and restrictions make sure everything in the code is compliant with it.
+The following written with completion assistance from Anysphere, Cursor: alignments and small adjustments,  and help with js to connect to frontend.
+-->
 {% extends "base.html" %}
 
 {% block title %}Edit Profile - Social Distribution{% endblock %}
 
 {% block content %}
-<div style="max-width: 600px; margin: 2rem auto;">
+<style>
+    .form-group {
+        display: flex;
+        align-items: flex-start;
+        gap: 1.5rem;
+        margin-bottom: 1.75rem;
+        padding: 0 0.5rem;
+    }
+    
+    .form-label {
+        min-width: 120px;
+        padding-top: 0.75rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        font-family: 'Georgia', serif;
+    }
+    
+    .form-input-wrapper {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .form-input {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--pastel-border);
+        border-radius: 8px;
+        font-size: 0.95rem;
+        background: var(--pastel-card);
+        color: var(--text-primary);
+        transition: all 0.2s ease;
+        font-family: 'Georgia', serif;
+    }
+    
+    .form-input:focus {
+        outline: none;
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(141, 110, 99, 0.1);
+    }
+    
+    .form-textarea {
+        min-height: 120px;
+        resize: vertical;
+        font-family: 'Georgia', serif;
+    }
+    
+    .form-help-text {
+        color: var(--text-muted);
+        font-size: 0.875rem;
+        margin-top: 0.5rem;
+        font-family: 'Georgia', serif;
+    }
+</style>
+
+<div style="max-width: 700px; margin: 2rem auto;">
     <div class="card">
-        <div class="card-header">
-            <h2 class="card-title">Edit Profile</h2>
+        <div class="card-header" style="padding: 2rem 2.5rem 1.5rem 2.5rem;">
+            <h2 class="card-title" style="margin: 0;">Edit Profile</h2>
         </div>
-        <div class="card-body">
-            <form id="editProfileForm">
+        <div class="card-body" style="padding: 2.5rem;">
+            <form id="editProfileForm" method="post" action="#" novalidate>
                 {% csrf_token %}
                 
                 <div class="form-group">
                     <label class="form-label" for="author_name">Display Name</label>
-                    <input type="text" id="author_name" name="author_name" class="form-input" value="{{ author.author_name }}" required>
+                    <div class="form-input-wrapper">
+                        <input type="text" id="author_name" name="author_name" class="form-input" value="{{ author.author_name }}" required>
+                    </div>
                 </div>
                 
                 <div class="form-group">
                     <label class="form-label" for="github">GitHub URL</label>
-                    <input type="url" id="github" name="github" class="form-input" value="{{ author.github|default_if_none:'' }}" placeholder="https://github.com/yourusername">  
+                    <div class="form-input-wrapper">
+                        <input type="url" id="github" name="github" class="form-input" value="{{ author.github|default_if_none:'' }}" placeholder="https://github.com/yourusername">
+                    </div>
                 </div>
                 
                 <div class="form-group">
                     <label class="form-label" for="profile_image">Profile Image URL</label>
-                    <input type="url" id="profile_image" name="profile_image" class="form-input" value="{{ author.profile_image|default_if_none:'' }}" placeholder="https://example.com/image.jpg">
-                    <div style="color: var(--text-muted); font-size: 0.875rem; margin-top: 0.5rem;">
-                        Enter a URL to your profile image
+                    <div class="form-input-wrapper">
+                        <input type="url" id="profile_image" name="profile_image" class="form-input" value="{{ author.profile_image|default_if_none:'' }}" placeholder="https://example.com/image.jpg">
+                        <div class="form-help-text">
+                            Enter a URL to your profile image
+                        </div>
                     </div>
                 </div>
+                
                 <div class="form-group">
-                  <label class="form-label" for="description">Description</label>
-                  <textarea id="description" name="description" class="form-input" rows="4">{{ author.description|default_if_none:'' }}</textarea>
+                    <label class="form-label" for="description">Description</label>
+                    <div class="form-input-wrapper">
+                        <textarea id="description" name="description" class="form-input form-textarea" rows="4">{{ author.description|default_if_none:'' }}</textarea>
+                    </div>
                 </div>
 
-                <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 2rem;">
+                <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 2.5rem; padding: 1rem 0.5rem 0 0.5rem;">
                     <a href="{% url 'profile' author.id %}" class="btn btn-secondary">Cancel</a>
                     <button type="submit" class="btn btn-primary" id="saveBtn">Save Changes</button>
                 </div>
@@ -48,63 +116,64 @@ Responses taken from ChatGPT: check that the front end is talking to the apis an
 </div>
 
 <script>
-function getCookie(name){
-  let v=null;
-  if(document.cookie){
-    for(const c of document.cookie.split(';')){
-      const t=c.trim();
-      if(t.startsWith(name+'=')){ v=decodeURIComponent(t.slice(name.length+1)); break; }
+
+  function getCookie(name){
+    let v=null;
+    if(document.cookie){
+      for(const c of document.cookie.split(';')){
+        const t=c.trim();
+        if(t.startsWith(name+'=')){ v=decodeURIComponent(t.slice(name.length+1)); break; }
+      }
     }
+    return v;
   }
-  return v;
-}
 
-document.getElementById('editProfileForm').addEventListener('submit', async function(e){
-  e.preventDefault();
+  document.getElementById('editProfileForm').addEventListener('submit', async function(e){
+    e.preventDefault();
 
-  const saveBtn = document.getElementById('saveBtn');
-  saveBtn.disabled = true;
-  saveBtn.textContent = 'Saving...';
+    const saveBtn = document.getElementById('saveBtn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
 
-  try {
+    try {
 
-    const body = {};
-    const name = document.getElementById('author_name').value.trim();
-    const gh   = document.getElementById('github').value.trim();
-    const img  = document.getElementById('profile_image').value.trim();
-    const desc = (document.getElementById('description') || {value:''}).value.trim();
+      const name = document.getElementById('author_name').value.trim();
+      const gh   = document.getElementById('github').value.trim();
+      const img  = document.getElementById('profile_image').value.trim();
+      const desc = (document.getElementById('description') || {value:''}).value.trim();
 
-    if (name !== '') body.author_name = name;
-    if (gh   !== '') body.github = gh;                 
-    if (img  !== '') body.profile_image = img;         
-    if (desc !== null) body.description = desc;
+      const body = {
+        author_name: name,                                
+        github: gh === '' ? null : gh,                   
+        profile_image: img === '' ? null : img,           
+        description: desc === '' ? null : desc 
+      };
 
+      const resp = await fetch('/api/authors/{{ author.id }}/', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify(body)
+      });
 
-    const resp = await fetch('/api/authors/{{ author.id }}/', {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'X-CSRFToken': getCookie('csrftoken')
-      },
-      body: JSON.stringify(body)
-    });
+      const ct = resp.headers.get('Content-Type') || '';
+      if (!resp.ok) {
+        const err = ct.includes('application/json') ? await resp.json() : {message:'Request failed'};
+        throw new Error(err.message || 'Failed to update profile');
+      }
 
-    const ct = resp.headers.get('Content-Type') || '';
-    if (!resp.ok) {
-      const err = ct.includes('application/json') ? await resp.json() : {message:'Request failed'};
-      throw new Error(err.message || 'Failed to update profile');
+      alert('Profile updated successfully!');
+      window.location.href = '/authors/{{ author.id }}/profile/';
+    } catch (err) {
+      alert('Failed to update profile: ' + err.message);
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save Changes';
     }
-
-    alert('Profile updated successfully!');
-    window.location.href = '/authors/{{ author.id }}/profile/';
-  } catch (err) {
-    alert('Failed to update profile: ' + err.message);
-    saveBtn.disabled = false;
-    saveBtn.textContent = 'Save Changes';
-  }
-});
-</script>
+  });
+</script> 
 
 
 {% endblock %}

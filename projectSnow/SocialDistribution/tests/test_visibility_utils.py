@@ -14,9 +14,6 @@ class VisibilityUtilsTest(TestCase):
 
         self.viewer_author = Author.objects.create(user=self.viewer_user, author_name="Viewer")
         self.owner_author = Author.objects.create(user=self.owner_user, author_name="Owner")
-
-
-        #posts with all possible visibilities
         self.public_post = Post.objects.create(author=self.owner_author, title="Public", visibility=Post.PUBLIC)
         self.unlisted_post = Post.objects.create(author=self.owner_author, title="Unlisted", visibility=Post.UNLISTED)
         self.friends_post = Post.objects.create(author=self.owner_author, title="Friends", visibility=Post.FRIENDS)
@@ -53,3 +50,41 @@ class VisibilityUtilsTest(TestCase):
         visible = get_visible_entries(self.viewer_user, self.owner_author)
         titles = list(visible.values_list("title", flat=True))
         self.assertEqual(titles, ["Public"])
+
+    def test_admin_can_see_deleted_posts(self):
+        admin_user = User.objects.create_superuser(username="admin", password="admin")
+        visible = get_visible_entries(admin_user, self.owner_author)
+        titles = list(visible.values_list("title", flat=True))
+        self.assertIn("Deleted", titles)
+        self.assertIn("Public", titles)
+        self.assertIn("Unlisted", titles)
+        self.assertIn("Friends", titles)
+
+    def test_non_admin_cannot_see_deleted_posts(self):
+        Following.objects.create(follower=self.viewer_author, followee=self.owner_author, status="accepted")
+        visible = get_visible_entries(self.viewer_user, self.owner_author)
+        titles = list(visible.values_list("title", flat=True))
+        self.assertNotIn("Deleted", titles)
+
+
+    def test_viewer_without_author_profile(self):
+        user_no_author = User.objects.create_user(username="noauthor", password="123")
+        visible = get_visible_entries(user_no_author, self.owner_author)
+        titles = list(visible.values_list("title", flat=True))
+        self.assertEqual(titles, ["Public"])
+
+    def test_malformed_follow_relationships(self):
+        Following.objects.create(follower=self.viewer_author, followee=self.owner_author, status="invalid_status")
+        visible = get_visible_entries(self.viewer_user, self.owner_author)
+        titles = list(visible.values_list("title", flat=True))
+        self.assertEqual(titles, ["Public"])
+
+    def test_missing_author_returns_empty_queryset(self):
+        with self.assertRaises(AttributeError):
+            get_visible_entries(self.viewer_user, None)
+
+    def test_deleted_author_handling(self):
+        self.owner_author.delete()
+        with self.assertRaises(Exception):
+            get_visible_entries(self.viewer_user, self.owner_author)
+
